@@ -6,15 +6,89 @@
 #include "input/InputManager.h"
 #include "hal/Power.h"
 #include "hal/Speaker.h"
+#include "fonts/PocketOpsMono.h"
+#include "hal/Canvas.h"
 
 pocketops::hal::Hardware hardware;
 pocketops::hal::Display display;
+pocketops::hal::Canvas canvas;
 pocketops::hal::Power power;
 pocketops::hal::Speaker speaker;
 pocketops::input::InputManager input;
 
 
 namespace color = pocketops::hal::color;
+
+void printMemoryInfo() {
+    Serial.println("=== MEMORY DIAGNOSTICS ===");
+
+    Serial.printf(
+        "Heap size: %lu bytes\n",
+        static_cast<unsigned long>(ESP.getHeapSize())
+    );
+
+    Serial.printf(
+        "Free heap: %lu bytes\n",
+        static_cast<unsigned long>(ESP.getFreeHeap())
+    );
+
+    Serial.printf(
+        "Min free heap: %lu bytes\n",
+        static_cast<unsigned long>(ESP.getMinFreeHeap())
+    );
+
+    Serial.printf(
+        "Max alloc heap: %lu bytes\n",
+        static_cast<unsigned long>(ESP.getMaxAllocHeap())
+    );
+
+    Serial.printf(
+        "PSRAM size: %lu bytes\n",
+        static_cast<unsigned long>(ESP.getPsramSize())
+    );
+
+    Serial.printf(
+        "Free PSRAM: %lu bytes\n",
+        static_cast<unsigned long>(ESP.getFreePsram())
+    );
+
+    Serial.println("==========================");
+}
+
+
+void testCanvas() {
+    canvas.clear(color::Black);
+
+    canvas.fillRect(
+        0, 0, canvas.width(), 20, color::Green
+    );
+
+    canvas.setTextColor(color::Black, color::Green);
+    canvas.setCursor(4, 2);
+    canvas.print("PocketOps");
+
+    canvas.drawRoundRect(
+        4, 26, 112, 48, 6, color::White
+    );
+
+    canvas.fillRoundRect(
+        124, 26, 112, 48, 6, color::Blue
+    );
+
+    canvas.drawCircle(60, 50, 16, color::Yellow);
+    canvas.fillCircle(180, 50, 16, color::Red);
+
+    canvas.drawLine(4, 80, 235, 80, color::Gray);
+
+    canvas.setTextColor(color::White);
+    canvas.setCursor(4, 86);
+    canvas.print("Canvas HAL: OK");
+
+    canvas.setCursor(4, 104);
+    canvas.print("Графика работает");
+
+    canvas.present();
+}
 
 void setup() {
     hardware.begin();
@@ -57,6 +131,19 @@ void setup() {
     );
 
     Serial.println("PocketOps initialized");
+    
+    if (!canvas.begin(display.width(), display.height())) {
+        Serial.println("Canvas initialization failed");
+        return;
+    }
+
+    Serial.printf(
+        "Canvas initialized: %lu bytes\n",
+        static_cast<unsigned long>(canvas.bufferSize())
+    );
+
+    testCanvas();
+    printMemoryInfo();
 }
 
 void printKeyEvent(
@@ -131,6 +218,7 @@ void printPowerInfo() {
 }
 
 
+
 void loop() {
     hardware.update();
     input.update();
@@ -172,6 +260,10 @@ void loop() {
                     break;
                 
                 case Key::F6:
+                    Serial.printf(
+                        "Canvas buffer: %lu bytes\n",
+                        static_cast<unsigned long>(canvas.bufferSize())
+                    );
                     speaker.tone(440, 500);
                     break;
 
