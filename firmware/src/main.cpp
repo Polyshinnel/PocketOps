@@ -3,11 +3,12 @@
 #include "hal/Hardware.h"
 #include "hal/Display.h"
 #include "hal/Color.h"
-#include "hal/Keyboard.h"
+#include "input/InputManager.h"
 
 pocketops::hal::Hardware hardware;
 pocketops::hal::Display display;
-pocketops::hal::Keyboard keyboard;
+pocketops::input::InputManager input;
+
 
 namespace color = pocketops::hal::color;
 
@@ -48,22 +49,28 @@ void setup() {
     Serial.println("PocketOps initialized");
 }
 
+void printKeyEvent(
+    const pocketops::input::KeyEvent& event
+) {
+    Serial.printf(
+        "[%lu ms] ID=%u Key=%u Action=%u Char=U+%04lX Mod=0x%02X\n",
+        static_cast<unsigned long>(event.timestamp),
+        static_cast<unsigned>(event.physicalId),
+        static_cast<unsigned>(event.key),
+        static_cast<unsigned>(event.action),
+        static_cast<unsigned long>(event.character),
+        static_cast<unsigned>(event.modifiers)
+    );
+}
+
 void loop() {
     hardware.update();
-    keyboard.update();
+    input.update();
 
-    pocketops::hal::PhysicalKeyEvent event;
+    pocketops::input::KeyEvent event;
 
-    while (keyboard.pollEvent(event)) {
-        Serial.printf(
-            "[%lu ms] Key %u: %s\n",
-            static_cast<unsigned long>(event.timestamp),
-            static_cast<unsigned int>(event.keyId),
-            event.action ==
-                pocketops::hal::KeyAction::Pressed
-                    ? "Pressed"
-                    : "Released"
-        );
+    while (input.pollEvent(event)) {
+        printKeyEvent(event);
     }
 
     delay(1);
