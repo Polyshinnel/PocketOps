@@ -7,7 +7,6 @@ namespace pocketops::hal {
         auto cfg = M5.config();
 
         M5Cardputer.begin(cfg, true);
-        M5Cardputer.Display.setRotation(0);
     }
 
     void Hardware::update() {
