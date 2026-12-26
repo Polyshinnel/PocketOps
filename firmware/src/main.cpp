@@ -52,36 +52,18 @@ void loop() {
     hardware.update();
     keyboard.update();
 
-    if (keyboard.changed() != 0) {
-        Serial.printf(
-            "Previous: %016llX\n",
-            static_cast<unsigned long long>(
-                keyboard.previous()
-            )
-        );
+    pocketops::hal::PhysicalKeyEvent event;
 
+    while (keyboard.pollEvent(event)) {
         Serial.printf(
-            "Current:  %016llX\n",
-            static_cast<unsigned long long>(
-                keyboard.current()
-            )
+            "[%lu ms] Key %u: %s\n",
+            static_cast<unsigned long>(event.timestamp),
+            static_cast<unsigned int>(event.keyId),
+            event.action ==
+                pocketops::hal::KeyAction::Pressed
+                    ? "Pressed"
+                    : "Released"
         );
-
-        Serial.printf(
-            "Pressed:  %016llX\n",
-            static_cast<unsigned long long>(
-                keyboard.pressed()
-            )
-        );
-
-        Serial.printf(
-            "Released: %016llX\n",
-            static_cast<unsigned long long>(
-                keyboard.released()
-            )
-        );
-
-        Serial.println("----------------");
     }
 
     delay(1);

@@ -23,6 +23,40 @@ namespace pocketops::hal {
 
             _current |= (1ULL << index);
         }
+
+        _pendingPressed = pressed();
+        _pendingReleased = released();
+        _timestamp = millis();
+    }
+
+    bool Keyboard::pollEvent(PhysicalKeyEvent& event) {
+        if (_pendingReleased != 0) {
+            uint8_t index =
+                __builtin_ctzll(_pendingReleased);
+
+            _pendingReleased &= ~(1ULL << index);
+
+            event.keyId = index;
+            event.action = KeyAction::Released;
+            event.timestamp = _timestamp;
+
+            return true;
+        }
+
+        if (_pendingPressed != 0) {
+            uint8_t index =
+                __builtin_ctzll(_pendingPressed);
+
+            _pendingPressed &= ~(1ULL << index);
+
+            event.keyId = index;
+            event.action = KeyAction::Pressed;
+            event.timestamp = _timestamp;
+
+            return true;
+        }
+
+        return false;
     }
 
     uint64_t Keyboard::current() const {
