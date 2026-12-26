@@ -1,44 +1,48 @@
 #include <Arduino.h>
 #include <M5Cardputer.h>
+#include "hal/Hardware.h"
+#include "fonts/PocketOpsMono.h"
+
+pocketops::hal::Hardware hardware;
 
 void setup()
 {
-    auto cfg = M5.config();
-    M5Cardputer.begin(cfg, true);
+    hardware.begin();
 
     Serial.begin(115200);
 
-    M5Cardputer.Display.setRotation(0);
-    M5Cardputer.Display.fillScreen(TFT_BLACK);
-    M5Cardputer.Display.setTextColor(TFT_GREEN, TFT_BLACK);
-    M5Cardputer.Display.setTextSize(2);
-    M5Cardputer.Display.setCursor(8, 8);
+    auto& display = M5Cardputer.Display;
 
-    M5Cardputer.Display.println("PocketOps v0.0.1");
-    M5Cardputer.Display.println("----------------");
+    display.fillScreen(TFT_BLACK);
 
-    M5Cardputer.Display.setTextSize(1);
-
-    M5Cardputer.Display.printf(
-        "CPU: %s\n", ESP.getChipModel()
+    bool fontLoaded = display.loadFont(
+        pocketops::fonts::PocketOpsMono14
     );
 
-    M5Cardputer.Display.printf(
-        "Clock: %u MHz\n", ESP.getCpuFreqMHz()
+    Serial.printf(
+        "Custom font: %s\n",
+        fontLoaded ? "OK" : "FAILED"
     );
 
-    M5Cardputer.Display.printf(
-        "Flash: %u MB\n",
-        ESP.getFlashChipSize() / 1024 / 1024
+    Serial.printf(
+        "Font size: %u bytes\n",
+        static_cast<unsigned>(
+            pocketops::fonts::PocketOpsMono14Size
+        )
     );
 
-    M5Cardputer.Display.printf(
-        "Free heap: %u KB\n",
-        ESP.getFreeHeap() / 1024
-    );
+    display.setTextSize(1);
+    display.setTextColor(TFT_WHITE, TFT_BLACK);
+    display.setCursor(4, 0);
 
-    M5Cardputer.Display.println();
-    M5Cardputer.Display.println("Press any key...");
+    display.println("PocketOps v0.0.1");
+    display.println("Системная информация");
+    display.println("CPU: 240 MHz");
+    display.println("Память: 320 KB");
+    display.println("Сервер: доступен");
+    display.println("Ёё Йй Ъъ Ыы Ьь");
+    display.println("0123456789 {} []");
+    display.println("U: 12.5 V | R: 100 Ω");
 
     Serial.println("PocketOps initialized");
     Serial.printf(
@@ -50,7 +54,7 @@ void setup()
 
 void loop()
 {
-    M5Cardputer.update();
+    hardware.update();
 
     if (M5Cardputer.Keyboard.isChange()) {
         if (M5Cardputer.Keyboard.isPressed()) {
