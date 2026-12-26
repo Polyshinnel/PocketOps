@@ -49,4 +49,20 @@ namespace pocketops::hal {
     int32_t Display::height() const {
         return M5Cardputer.Display.height();
     }
+
+    void Display::setBrightness(uint8_t brightness) {
+        M5Cardputer.Display.setBrightness(brightness);
+    }
+
+    uint8_t Display::brightness() const {
+        return M5Cardputer.Display.getBrightness();
+    }
+
+    void Display::sleep() {
+        M5Cardputer.Display.sleep();
+    }
+
+    void Display::wakeup() {
+        M5Cardputer.Display.wakeup();
+    }
 }

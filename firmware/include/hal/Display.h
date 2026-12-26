@@ -22,6 +22,12 @@ namespace pocketops::hal {
 
         int32_t width() const;
         int32_t height() const;
+
+        void setBrightness(uint8_t brightness);
+        uint8_t brightness() const;
+
+        void sleep();
+        void wakeup();
     };
 
 }
