@@ -5,10 +5,12 @@
 #include "hal/Color.h"
 #include "input/InputManager.h"
 #include "hal/Power.h"
+#include "hal/Speaker.h"
 
 pocketops::hal::Hardware hardware;
 pocketops::hal::Display display;
 pocketops::hal::Power power;
+pocketops::hal::Speaker speaker;
 pocketops::input::InputManager input;
 
 
@@ -18,6 +20,12 @@ void setup() {
     hardware.begin();
 
     Serial.begin(115200);
+
+    if (speaker.begin()) {
+        Serial.println("Speaker initialized");
+    } else {
+        Serial.println("Speaker initialization failed");
+    }
 
     if (!display.begin()) {
         Serial.println("Display initialization failed");
@@ -161,6 +169,36 @@ void loop() {
 
                 case Key::F5:
                     display.wakeup();
+                    break;
+                
+                case Key::F6:
+                    speaker.tone(440, 500);
+                    break;
+
+                case Key::F7:
+                    speaker.tone(1000, 500);
+                    break;
+
+                case Key::F8:
+                    speaker.tone(2000, 500);
+                    break;
+
+                case Key::F9:
+                    speaker.setVolume(32);
+                    speaker.tone(1000, 500);
+                    break;
+
+                case Key::F10:
+                    speaker.setVolume(128);
+                    speaker.tone(1000, 500);
+                    break;
+
+                case Key::F11:
+                    speaker.tone(1000, 5000);
+                    break;
+
+                case Key::F12:
+                    speaker.stop();
                     break;
 
                 default:
