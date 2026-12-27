@@ -9,10 +9,12 @@
 #include "fonts/PocketOpsMono.h"
 #include "hal/Canvas.h"
 #include "ui/theme/Theme.h"
+#include "ui/Renderer.h"
 
 pocketops::hal::Hardware hardware;
 pocketops::hal::Display display;
 pocketops::hal::Canvas canvas;
+pocketops::ui::Renderer renderer(canvas);
 pocketops::hal::Power power;
 pocketops::hal::Speaker speaker;
 pocketops::input::InputManager input;
@@ -20,6 +22,7 @@ pocketops::input::InputManager input;
 
 namespace color = pocketops::hal::color;
 namespace theme = pocketops::ui::theme;
+bool systemReady = false;
 
 void printMemoryInfo() {
     Serial.println("=== MEMORY DIAGNOSTICS ===");
@@ -58,103 +61,138 @@ void printMemoryInfo() {
 }
 
 
-void testCanvas() {
-    canvas.clear(theme::Background);
+void testRenderer() {
+    using namespace pocketops::ui;
 
-    canvas.fillRect(
-        0, 0, canvas.width(), 20, theme::Surface
+    renderer.beginFrame();
+
+    renderer.fillRect(
+        {0, 0, 240, 20},
+        theme::Surface
     );
 
-    canvas.setTextColor(theme::Accent, theme::Surface);
-    canvas.setCursor(4, 2);
-    canvas.print("PocketOps");
+    renderer.drawText(
+        {4, 0, 232, 20},
+        "PocketOps Renderer",
+        theme::Accent,
+        theme::Surface
+    );
 
-    canvas.fillRect(4, 26, 232, 20, theme::Accent);
+    const Rect left{4, 24, 232, 20};
+    const Rect center{4, 48, 232, 20};
+    const Rect right{4, 72, 232, 20};
+    const Rect clipped{4, 96, 120, 20};
 
-    canvas.setTextColor(theme::OnAccent, theme::Accent);
-    canvas.setCursor(8, 28);
-    canvas.print("Выбранный пункт");
+    renderer.drawRect(left, theme::Border);
+    renderer.drawRect(center, theme::Border);
+    renderer.drawRect(right, theme::Border);
+    renderer.drawRect(clipped, theme::Border);
 
-    canvas.setTextColor(theme::Success, theme::Background);
-    canvas.setCursor(8, 50);
-    canvas.print("Успешная операция");
+    renderer.drawText(
+        left.inset(2),
+        "Слева"
+    );
 
-    canvas.setTextColor(theme::Warning, theme::Background);
-    canvas.setCursor(8, 66);
-    canvas.print("Предупреждение");
+    renderer.drawText(
+        center.inset(2),
+        "По центру",
+        theme::Text,
+        theme::Background,
+        TextAlign::Center
+    );
 
-    canvas.setTextColor(theme::Error, theme::Background);
-    canvas.setCursor(8, 82);
-    canvas.print("Ошибка");
+    renderer.drawText(
+        right.inset(2),
+        "Справа",
+        theme::Text,
+        theme::Background,
+        TextAlign::Right
+    );
 
-    canvas.setTextColor(theme::Info, theme::Background);
-    canvas.setCursor(8, 98);
-    canvas.print("Информация");
+    renderer.drawText(
+        clipped.inset(2),
+        "Очень длинная строка",
+        theme::Warning
+    );
 
-    canvas.drawLine(0, 116, 239, 116, theme::Border);
+    renderer.drawText(
+        {4, 118, 232, 16},
+        "UI-05 Renderer",
+        theme::TextMuted
+    );
 
-    canvas.setTextColor(theme::TextMuted, theme::Background);
-    canvas.setCursor(4, 118);
-    canvas.print("PocketOps UI-04");
-
-    canvas.present();
+    renderer.endFrame();
 }
 
+void printRendererInfo() {
+    const auto latin = renderer.measureText("PocketOps");
+    const auto cyrillic = renderer.measureText("Привет");
+    const auto ascii = renderer.measureText("Hello!");
+
+    Serial.println("=== RENDERER DIAGNOSTICS ===");
+
+    Serial.printf(
+        "Font height: %ld px\n",
+        static_cast<long>(latin.height)
+    );
+
+    Serial.printf(
+        "PocketOps: %ld px\n",
+        static_cast<long>(latin.width)
+    );
+
+    Serial.printf(
+        "Cyrillic (6 chars): %ld px\n",
+        static_cast<long>(cyrillic.width)
+    );
+
+    Serial.printf(
+        "ASCII (6 chars): %ld px\n",
+        static_cast<long>(ascii.width)
+    );
+
+    Serial.println("============================");
+}
 
 void setup() {
     hardware.begin();
 
     Serial.begin(115200);
+    delay(1000);
+
+    Serial.println("=== POCKETOPS BOOT ===");
 
     if (speaker.begin()) {
-        Serial.println("Speaker initialized");
+        Serial.println("[OK] Speaker initialized");
     } else {
-        Serial.println("Speaker initialization failed");
+        Serial.println("[WARN] Speaker initialization failed");
     }
 
     if (!display.begin()) {
-        Serial.println("Display initialization failed");
+        Serial.println("[ERROR] Display initialization failed");
         return;
     }
 
-    display.clear(color::Black);
-    display.setCursor(0, 0);
+    Serial.println("[OK] Display initialized");
 
-    display.setTextColor(color::Green);
-    display.println("PocketOps v0.0.1");
-
-    display.setTextColor(color::White);
-    display.println("Системная информация");
-
-    display.setTextColor(color::Cyan);
-    display.println("Дисплей: OK");
-
-    display.setTextColor(color::Yellow);
-    display.println("Шрифт: OK");
-
-    display.setTextColor(color::White);
-    display.println("HAL: работает");
-
-    Serial.printf(
-        "Display: %ld x %ld\n",
-        static_cast<long>(display.width()),
-        static_cast<long>(display.height())
-    );
-
-    Serial.println("PocketOps initialized");
-    
     if (!canvas.begin(display.width(), display.height())) {
-        Serial.println("Canvas initialization failed");
+        Serial.println("[ERROR] Canvas initialization failed");
         return;
     }
 
     Serial.printf(
-        "Canvas initialized: %lu bytes\n",
+        "[OK] Canvas initialized: %lu bytes\n",
         static_cast<unsigned long>(canvas.bufferSize())
     );
 
-    testCanvas();
+    Serial.println("[INFO] Starting renderer test");
+
+    testRenderer();
     printMemoryInfo();
+
+    systemReady = true;
+
+    Serial.println("[OK] System ready");
 }
 
 void printKeyEvent(
@@ -170,6 +208,7 @@ void printKeyEvent(
         static_cast<unsigned>(event.modifiers)
     );
 }
+
 
 void printPowerInfo() {
     const int32_t level = power.batteryLevel();
@@ -231,6 +270,12 @@ void printPowerInfo() {
 
 
 void loop() {
+    if (!systemReady) {
+        delay(1000);
+        return;
+    }
+
+
     hardware.update();
     input.update();
 
@@ -271,11 +316,9 @@ void loop() {
                     break;
                 
                 case Key::F6:
-                    Serial.printf(
-                        "Canvas buffer: %lu bytes\n",
-                        static_cast<unsigned long>(canvas.bufferSize())
-                    );
-                    speaker.tone(440, 500);
+                    testRenderer();
+                    printRendererInfo();
+                    printMemoryInfo();
                     break;
 
                 case Key::F7:

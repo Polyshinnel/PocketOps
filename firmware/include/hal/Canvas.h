@@ -80,6 +80,23 @@ namespace pocketops::hal {
         void print(const char* text);
         void println(const char* text);
 
+        int32_t textWidth(const char* text);
+        int32_t fontHeight() const;
+
+        void drawText(
+            int32_t x,
+            int32_t y,
+            const char* text
+        );
+
+        void setClipRect(
+            int32_t x,
+            int32_t y,
+            int32_t width,
+            int32_t height
+        );
+
+        void clearClipRect();
     private:
         class Impl;
         Impl* _impl = nullptr;

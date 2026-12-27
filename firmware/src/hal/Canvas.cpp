@@ -54,6 +54,8 @@ namespace pocketops::hal {
 
         sprite.setTextSize(1);
         sprite.fillSprite(0x0000);
+        sprite.setTextDatum(lgfx::textdatum_t::top_left);
+        sprite.setTextWrap(false, false);
 
         return true;
     }
@@ -173,5 +175,34 @@ namespace pocketops::hal {
 
     void Canvas::println(const char* text) {
         _impl->sprite.println(text);
+    }
+
+    int32_t Canvas::textWidth(const char* text) {
+    return _impl->sprite.textWidth(text);
+    }
+
+    int32_t Canvas::fontHeight() const {
+        return _impl->sprite.fontHeight();
+    }
+
+    void Canvas::drawText(
+        int32_t x,
+        int32_t y,
+        const char* text
+    ) {
+        _impl->sprite.drawString(text, x, y);
+    }
+
+    void Canvas::setClipRect(
+        int32_t x,
+        int32_t y,
+        int32_t width,
+        int32_t height
+    ) {
+        _impl->sprite.setClipRect(x, y, width, height);
+    }
+
+    void Canvas::clearClipRect() {
+        _impl->sprite.clearClipRect();
     }
 }
