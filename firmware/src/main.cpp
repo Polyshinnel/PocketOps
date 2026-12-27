@@ -11,6 +11,8 @@
 #include "ui/theme/Theme.h"
 #include "ui/Renderer.h"
 #include "ui/components/Label.h"
+#include "ui/components/Separator.h"
+#include "ui/components/Panel.h"
 
 pocketops::hal::Hardware hardware;
 pocketops::hal::Display display;
@@ -155,7 +157,6 @@ void printRendererInfo() {
     Serial.println("============================");
 }
 
-
 void testLabel()
 {
     using namespace pocketops::ui;
@@ -196,6 +197,211 @@ void testLabel()
     );
 }
 
+void testComponents()
+{
+    using namespace pocketops::ui;
+
+    renderer.beginFrame();
+
+    Label title({0, 0, 240, 24}, "PocketOps");
+    title.setTextColor(theme::Accent);
+    title.setAlignment(TextAlign::Center);
+
+    Separator headerLine({8, 24, 224, 4});
+
+    Panel cpuPanel({4, 32, 114, 76});
+    Panel ramPanel({122, 32, 114, 76});
+
+    const Rect cpu = cpuPanel.contentBounds();
+    const Rect ram = ramPanel.contentBounds();
+
+    Label cpuTitle(
+        {cpu.x, cpu.y, cpu.width, 20},
+        "CPU"
+    );
+
+    Label cpuValue(
+        {cpu.x, cpu.y + 26, cpu.width, 24},
+        "240 MHz"
+    );
+
+    Label ramTitle(
+        {ram.x, ram.y, ram.width, 20},
+        "RAM"
+    );
+
+    char ramBuffer[24];
+
+    snprintf(
+        ramBuffer,
+        sizeof(ramBuffer),
+        "%lu KB",
+        static_cast<unsigned long>(
+            ESP.getFreeHeap() / 1024
+        )
+    );
+
+    Label ramValue(
+        {ram.x, ram.y + 26, ram.width, 24},
+        ramBuffer
+    );
+
+    cpuTitle.setTextColor(theme::TextMuted);
+    ramTitle.setTextColor(theme::TextMuted);
+
+    cpuValue.setTextColor(theme::Accent);
+    ramValue.setTextColor(theme::Accent);
+
+    cpuTitle.setBackgroundColor(theme::Surface);
+    cpuValue.setBackgroundColor(theme::Surface);
+    ramTitle.setBackgroundColor(theme::Surface);
+    ramValue.setBackgroundColor(theme::Surface);
+
+    cpuTitle.setAlignment(TextAlign::Center);
+    cpuValue.setAlignment(TextAlign::Center);
+    ramTitle.setAlignment(TextAlign::Center);
+    ramValue.setAlignment(TextAlign::Center);
+
+    Separator cpuLine(
+        {cpu.x, cpu.y + 21, cpu.width, 4}
+    );
+
+    Separator ramLine(
+        {ram.x, ram.y + 21, ram.width, 4}
+    );
+
+    Label footer({0, 114, 240, 21}, "UI-06 Components");
+    footer.setTextColor(theme::TextMuted);
+    footer.setAlignment(TextAlign::Center);
+
+    title.render(renderer);
+    headerLine.render(renderer);
+
+    cpuPanel.render(renderer);
+    ramPanel.render(renderer);
+
+    cpuTitle.render(renderer);
+    cpuLine.render(renderer);
+    cpuValue.render(renderer);
+
+    ramTitle.render(renderer);
+    ramLine.render(renderer);
+    ramValue.render(renderer);
+
+    footer.render(renderer);
+
+    Separator vertical(
+        {118, 32, 4, 76},
+        Orientation::Vertical
+    );
+
+    vertical.setColor(theme::Accent);
+    vertical.setThickness(2);
+    vertical.render(renderer);
+
+    renderer.endFrame();
+
+    Serial.println("=== COMPONENT DIAGNOSTICS ===");
+
+    Serial.printf(
+        "Label size: %u bytes\n",
+        static_cast<unsigned>(sizeof(Label))
+    );
+
+    Serial.printf(
+        "Separator size: %u bytes\n",
+        static_cast<unsigned>(sizeof(Separator))
+    );
+
+    Serial.printf(
+        "Panel size: %u bytes\n",
+        static_cast<unsigned>(sizeof(Panel))
+    );
+
+    Serial.println("=============================");
+}
+
+void testComponentStates()
+{
+    using namespace pocketops::ui;
+
+    renderer.beginFrame();
+
+    // Separator thickness: 1, 3, 5 px
+    Separator thin({8, 4, 224, 10});
+
+    Separator medium({8, 16, 224, 10});
+    medium.setThickness(3);
+    medium.setColor(theme::Accent);
+
+    Separator thick({8, 28, 224, 10});
+    thick.setThickness(5);
+    thick.setColor(theme::Warning);
+
+    thin.render(renderer);
+    medium.render(renderer);
+    thick.render(renderer);
+
+    // Panel with border and padding
+    Panel left({4, 44, 114, 64});
+    left.setPadding(4);
+    left.render(renderer);
+
+    // Panel without border, increased padding
+    Panel right({122, 44, 114, 64});
+    right.setBorderVisible(false);
+    right.setPadding(12);
+    right.render(renderer);
+
+    // Visualize content bounds
+    renderer.drawRect(
+        left.contentBounds(),
+        theme::Accent
+    );
+
+    renderer.drawRect(
+        right.contentBounds(),
+        theme::Accent
+    );
+
+    // Hidden components
+    Panel hiddenPanel({4, 112, 114, 20});
+    hiddenPanel.setBackgroundColor(theme::Error);
+    hiddenPanel.setVisible(false);
+    hiddenPanel.render(renderer);
+
+    Separator hiddenLine({122, 112, 114, 20});
+    hiddenLine.setColor(theme::Error);
+    hiddenLine.setThickness(5);
+    hiddenLine.setVisible(false);
+    hiddenLine.render(renderer);
+
+    renderer.endFrame();
+
+    const Rect a = left.contentBounds();
+    const Rect b = right.contentBounds();
+
+    Serial.println("=== COMPONENT STATE TEST ===");
+
+    Serial.printf(
+        "Left content: x=%ld y=%ld w=%ld h=%ld\n",
+        static_cast<long>(a.x),
+        static_cast<long>(a.y),
+        static_cast<long>(a.width),
+        static_cast<long>(a.height)
+    );
+
+    Serial.printf(
+        "Right content: x=%ld y=%ld w=%ld h=%ld\n",
+        static_cast<long>(b.x),
+        static_cast<long>(b.y),
+        static_cast<long>(b.width),
+        static_cast<long>(b.height)
+    );
+
+    Serial.println("============================");
+}
+
 void setup() {
     hardware.begin();
 
@@ -229,7 +435,7 @@ void setup() {
 
     Serial.println("[INFO] Starting renderer test");
 
-    testLabel();
+    testComponentStates();
     printMemoryInfo();
 
     systemReady = true;
@@ -310,6 +516,67 @@ void printPowerInfo() {
 }
 
 
+void testComponentMemory()
+{
+    using namespace pocketops::ui;
+
+    // Warm-up
+    testComponents();
+
+    const uint32_t heapBefore = ESP.getFreeHeap();
+    const uint32_t maxBefore = ESP.getMaxAllocHeap();
+
+    const uint32_t started = millis();
+
+    for (uint32_t i = 0; i < 200; ++i) {
+        renderer.beginFrame();
+
+        Panel panel({4, 4, 232, 127});
+        panel.render(renderer);
+
+        Label label(
+            panel.contentBounds(),
+            "Memory test"
+        );
+
+        label.setBackgroundColor(theme::Surface);
+        label.setAlignment(TextAlign::Center);
+        label.render(renderer);
+
+        Separator line({8, 90, 224, 4});
+        line.render(renderer);
+
+        renderer.endFrame();
+
+        delay(1);
+    }
+
+    const uint32_t elapsed = millis() - started;
+
+    const uint32_t heapAfter = ESP.getFreeHeap();
+    const uint32_t maxAfter = ESP.getMaxAllocHeap();
+
+    Serial.println("=== COMPONENT MEMORY TEST ===");
+
+    Serial.printf(
+        "Iterations: 200\n"
+        "Elapsed: %lu ms\n"
+        "Heap before: %lu bytes\n"
+        "Heap after: %lu bytes\n"
+        "Heap delta: %ld bytes\n"
+        "Max alloc before: %lu bytes\n"
+        "Max alloc after: %lu bytes\n",
+        static_cast<unsigned long>(elapsed),
+        static_cast<unsigned long>(heapBefore),
+        static_cast<unsigned long>(heapAfter),
+        static_cast<long>(heapAfter) -
+            static_cast<long>(heapBefore),
+        static_cast<unsigned long>(maxBefore),
+        static_cast<unsigned long>(maxAfter)
+    );
+
+    Serial.println("=============================");
+}
 
 void loop() {
     if (!systemReady) {
@@ -358,13 +625,13 @@ void loop() {
                     break;
                 
                 case Key::F6:
-                    testLabel();
+                    testComponentStates();
                     printRendererInfo();
                     printMemoryInfo();
                     break;
 
                 case Key::F7:
-                    speaker.tone(1000, 500);
+                    testComponentMemory();
                     break;
 
                 case Key::F8:
