@@ -8,6 +8,7 @@
 #include "hal/Speaker.h"
 #include "fonts/PocketOpsMono.h"
 #include "hal/Canvas.h"
+#include "ui/theme/Theme.h"
 
 pocketops::hal::Hardware hardware;
 pocketops::hal::Display display;
@@ -18,6 +19,7 @@ pocketops::input::InputManager input;
 
 
 namespace color = pocketops::hal::color;
+namespace theme = pocketops::ui::theme;
 
 void printMemoryInfo() {
     Serial.println("=== MEMORY DIAGNOSTICS ===");
@@ -57,38 +59,47 @@ void printMemoryInfo() {
 
 
 void testCanvas() {
-    canvas.clear(color::Black);
+    canvas.clear(theme::Background);
 
     canvas.fillRect(
-        0, 0, canvas.width(), 20, color::Green
+        0, 0, canvas.width(), 20, theme::Surface
     );
 
-    canvas.setTextColor(color::Black, color::Green);
+    canvas.setTextColor(theme::Accent, theme::Surface);
     canvas.setCursor(4, 2);
     canvas.print("PocketOps");
 
-    canvas.drawRoundRect(
-        4, 26, 112, 48, 6, color::White
-    );
+    canvas.fillRect(4, 26, 232, 20, theme::Accent);
 
-    canvas.fillRoundRect(
-        124, 26, 112, 48, 6, color::Blue
-    );
+    canvas.setTextColor(theme::OnAccent, theme::Accent);
+    canvas.setCursor(8, 28);
+    canvas.print("Выбранный пункт");
 
-    canvas.drawCircle(60, 50, 16, color::Yellow);
-    canvas.fillCircle(180, 50, 16, color::Red);
+    canvas.setTextColor(theme::Success, theme::Background);
+    canvas.setCursor(8, 50);
+    canvas.print("Успешная операция");
 
-    canvas.drawLine(4, 80, 235, 80, color::Gray);
+    canvas.setTextColor(theme::Warning, theme::Background);
+    canvas.setCursor(8, 66);
+    canvas.print("Предупреждение");
 
-    canvas.setTextColor(color::White);
-    canvas.setCursor(4, 86);
-    canvas.print("Canvas HAL: OK");
+    canvas.setTextColor(theme::Error, theme::Background);
+    canvas.setCursor(8, 82);
+    canvas.print("Ошибка");
 
-    canvas.setCursor(4, 104);
-    canvas.print("Графика работает");
+    canvas.setTextColor(theme::Info, theme::Background);
+    canvas.setCursor(8, 98);
+    canvas.print("Информация");
+
+    canvas.drawLine(0, 116, 239, 116, theme::Border);
+
+    canvas.setTextColor(theme::TextMuted, theme::Background);
+    canvas.setCursor(4, 118);
+    canvas.print("PocketOps UI-04");
 
     canvas.present();
 }
+
 
 void setup() {
     hardware.begin();
