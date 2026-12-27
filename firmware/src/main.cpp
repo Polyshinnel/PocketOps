@@ -10,6 +10,7 @@
 #include "hal/Canvas.h"
 #include "ui/theme/Theme.h"
 #include "ui/Renderer.h"
+#include "ui/components/Label.h"
 
 pocketops::hal::Hardware hardware;
 pocketops::hal::Display display;
@@ -154,6 +155,47 @@ void printRendererInfo() {
     Serial.println("============================");
 }
 
+
+void testLabel()
+{
+    using namespace pocketops::ui;
+
+    renderer.beginFrame();
+
+    Label title({0, 0, 240, 24}, "PocketOps");
+    title.setTextColor(theme::Accent);
+    title.setAlignment(TextAlign::Center);
+
+    Label left({8, 28, 224, 20}, "Слева");
+
+    Label center({8, 50, 224, 20}, "По центру");
+    center.setAlignment(TextAlign::Center);
+
+    Label right({8, 72, 224, 20}, "Справа");
+    right.setAlignment(TextAlign::Right);
+
+    Label hidden({8, 94, 224, 20}, "Невидимый");
+    hidden.setVisible(false);
+
+    Label footer({0, 115, 240, 20}, "UI-06.1 Label");
+    footer.setTextColor(theme::TextMuted);
+    footer.setAlignment(TextAlign::Center);
+
+    title.render(renderer);
+    left.render(renderer);
+    center.render(renderer);
+    right.render(renderer);
+    hidden.render(renderer);
+    footer.render(renderer);
+
+    renderer.endFrame();
+
+    Serial.printf(
+        "Label object size: %u bytes\n",
+        static_cast<unsigned>(sizeof(Label))
+    );
+}
+
 void setup() {
     hardware.begin();
 
@@ -187,7 +229,7 @@ void setup() {
 
     Serial.println("[INFO] Starting renderer test");
 
-    testRenderer();
+    testLabel();
     printMemoryInfo();
 
     systemReady = true;
@@ -316,7 +358,7 @@ void loop() {
                     break;
                 
                 case Key::F6:
-                    testRenderer();
+                    testLabel();
                     printRendererInfo();
                     printMemoryInfo();
                     break;
