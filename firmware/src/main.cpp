@@ -13,6 +13,7 @@
 #include "ui/components/Label.h"
 #include "ui/components/Separator.h"
 #include "ui/components/Panel.h"
+#include "ui/components/Button.h"
 
 pocketops::hal::Hardware hardware;
 pocketops::hal::Display display;
@@ -26,6 +27,134 @@ pocketops::input::InputManager input;
 namespace color = pocketops::hal::color;
 namespace theme = pocketops::ui::theme;
 bool systemReady = false;
+
+pocketops::ui::Button buttons[] = {
+    pocketops::ui::Button({4, 28, 232, 24}, "Настройки"),
+    pocketops::ui::Button({4, 56, 232, 24}, "Диагностика"),
+    pocketops::ui::Button({4, 84, 232, 24}, "Недоступно")
+};
+
+uint8_t focusedButton = 0;
+uint32_t buttonActivations = 0;
+
+bool buttonTestActive = false;
+
+void renderButtonTest()
+{
+    using namespace pocketops::ui;
+
+    renderer.beginFrame();
+
+    Label title(
+        {0, 0, 240, 24},
+        "UI-06.4 Button"
+    );
+
+    title.setAlignment(TextAlign::Center);
+    title.setTextColor(theme::Accent);
+    title.render(renderer);
+
+    for (const auto& button : buttons) {
+        button.render(renderer);
+    }
+
+    char buffer[32];
+
+    snprintf(
+        buffer,
+        sizeof(buffer),
+        "Activations: %lu",
+        static_cast<unsigned long>(
+            buttonActivations
+        )
+    );
+
+    Label footer({0, 112, 240, 23}, buffer);
+
+    footer.setTextColor(theme::TextMuted);
+    footer.setAlignment(TextAlign::Center);
+    footer.render(renderer);
+
+    renderer.endFrame();
+}
+
+void startButtonTest()
+{
+    focusedButton = 0;
+    buttonActivations = 0;
+
+    for (auto& button : buttons) {
+        button.setFocused(false);
+    }
+
+    buttons[0].setEnabled(true);
+    buttons[1].setEnabled(true);
+    buttons[2].setEnabled(false);
+
+    buttons[0].setFocused(true);
+
+    buttonTestActive = true;
+
+    renderButtonTest();
+
+    Serial.printf(
+        "Button object size: %u bytes\n",
+        static_cast<unsigned>(
+            sizeof(pocketops::ui::Button)
+        )
+    );
+}
+
+void handleButtonTestEvent(
+    const pocketops::input::KeyEvent& event
+)
+{
+    using namespace pocketops::ui;
+    using namespace pocketops::input;
+    using pocketops::hal::KeyAction;
+
+    if (event.action == KeyAction::Pressed ||
+        event.action == KeyAction::Repeat) {
+
+        if (event.key == Key::Up ||
+            event.key == Key::Down) {
+
+            buttons[focusedButton].setFocused(false);
+
+            if (event.key == Key::Up) {
+                focusedButton =
+                    (focusedButton + 2) % 3;
+            } else {
+                focusedButton =
+                    (focusedButton + 1) % 3;
+            }
+
+            buttons[focusedButton].setFocused(true);
+
+            renderButtonTest();
+            return;
+        }
+    }
+
+    auto& button = buttons[focusedButton];
+
+    const ButtonState previous = button.state();
+
+    const bool activated = button.handleEvent(event);
+
+    if (activated) {
+        ++buttonActivations;
+
+        Serial.printf(
+            "[BUTTON] Activated: %s\n",
+            button.text()
+        );
+    }
+
+    if (activated || previous != button.state()) {
+        renderButtonTest();
+    }
+}
 
 void printMemoryInfo() {
     Serial.println("=== MEMORY DIAGNOSTICS ===");
@@ -402,6 +531,60 @@ void testComponentStates()
     Serial.println("============================");
 }
 
+void testButtonLogic()
+{
+    using namespace pocketops::ui;
+    using namespace pocketops::input;
+    using pocketops::hal::KeyAction;
+
+    Button button({0, 0, 100, 24}, "Test");
+
+    KeyEvent event{};
+    event.key = Key::Enter;
+
+    button.setFocused(true);
+
+    // Press Enter
+    event.action = KeyAction::Pressed;
+    button.handleEvent(event);
+
+    const bool pressed =
+        button.state() == ButtonState::Pressed;
+
+    // Lose focus while Enter is held
+    button.setFocused(false);
+
+    const bool cancelled =
+        button.state() == ButtonState::Normal;
+
+    // Restore focus
+    button.setFocused(true);
+
+    // Release Enter
+    event.action = KeyAction::Released;
+
+    const bool activated = button.handleEvent(event);
+
+    Serial.println("=== BUTTON LOGIC TEST ===");
+
+    Serial.printf(
+        "Pressed state: %s\n",
+        pressed ? "PASS" : "FAIL"
+    );
+
+    Serial.printf(
+        "Focus loss cancellation: %s\n",
+        cancelled ? "PASS" : "FAIL"
+    );
+
+    Serial.printf(
+        "No unwanted activation: %s\n",
+        !activated ? "PASS" : "FAIL"
+    );
+
+    Serial.println("=========================");
+}
+
 void setup() {
     hardware.begin();
 
@@ -435,7 +618,7 @@ void setup() {
 
     Serial.println("[INFO] Starting renderer test");
 
-    testComponentStates();
+    startButtonTest();
     printMemoryInfo();
 
     systemReady = true;
@@ -578,12 +761,15 @@ void testComponentMemory()
     Serial.println("=============================");
 }
 
-void loop() {
+void loop()
+{
+    using pocketops::input::Key;
+    using pocketops::hal::KeyAction;
+
     if (!systemReady) {
         delay(1000);
         return;
     }
-
 
     hardware.update();
     input.update();
@@ -593,72 +779,94 @@ void loop() {
     while (input.pollEvent(event)) {
         printKeyEvent(event);
 
-        if (
-            event.key == pocketops::input::Key::Enter &&
-            event.action == pocketops::hal::KeyAction::Pressed
-        ) {
-            printPowerInfo();
-        }
-
-        if (event.action == pocketops::hal::KeyAction::Pressed) {
-            using pocketops::input::Key;
-
+        // Global system shortcuts
+        if (event.action == KeyAction::Pressed) {
             switch (event.key) {
                 case Key::F1:
                     display.setBrightness(32);
-                    break;
+                    continue;
 
                 case Key::F2:
                     display.setBrightness(128);
-                    break;
+                    continue;
 
                 case Key::F3:
                     display.setBrightness(255);
-                    break;
+                    continue;
 
                 case Key::F4:
                     display.sleep();
-                    break;
+                    continue;
 
                 case Key::F5:
                     display.wakeup();
-                    break;
-                
+                    continue;
+
                 case Key::F6:
+                    buttons[focusedButton].setFocused(false);
+                    buttonTestActive = false;
+
                     testComponentStates();
                     printRendererInfo();
                     printMemoryInfo();
-                    break;
+                    continue;
 
                 case Key::F7:
+                    buttons[focusedButton].setFocused(false);
+                    buttonTestActive = false;
+
                     testComponentMemory();
-                    break;
+                    continue;
 
                 case Key::F8:
-                    speaker.tone(2000, 500);
-                    break;
+                    testButtonLogic();
+                    printMemoryInfo();
+                    continue;
 
                 case Key::F9:
-                    speaker.setVolume(32);
-                    speaker.tone(1000, 500);
-                    break;
+                    startButtonTest();
+                    continue;
 
                 case Key::F10:
                     speaker.setVolume(128);
                     speaker.tone(1000, 500);
-                    break;
+                    continue;
 
                 case Key::F11:
                     speaker.tone(1000, 5000);
-                    break;
+                    continue;
 
                 case Key::F12:
                     speaker.stop();
-                    break;
+                    continue;
 
                 default:
                     break;
             }
+        }
+
+        // Active screen events
+        if (buttonTestActive) {
+            if (
+                event.key == Key::Escape &&
+                event.action == KeyAction::Pressed
+            ) {
+                buttons[focusedButton].setFocused(false);
+                buttonTestActive = false;
+                testComponents();
+            } else {
+                handleButtonTestEvent(event);
+            }
+
+            continue;
+        }
+
+        // Legacy diagnostics
+        if (
+            event.key == Key::Enter &&
+            event.action == KeyAction::Pressed
+        ) {
+            printPowerInfo();
         }
     }
 

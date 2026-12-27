@@ -25,4 +25,7 @@ namespace pocketops::ui::theme {
     inline constexpr uint16_t Error      = fromHex(0xEF6461);
     inline constexpr uint16_t Info       = fromHex(0x64B5F6);
 
+    inline constexpr uint16_t AccentPressed = fromHex(0x34945E);
+    inline constexpr uint16_t Disabled = fromHex(0x65727C);
+
 }
