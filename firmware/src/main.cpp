@@ -18,8 +18,11 @@
 #include "ui/components/ListItem.h"
 #include "ui/components/List.h"
 #include "core/System.h"
+#include "core/Application.h"
 
-pocketops::core::System systemCore;
+pocketops::core::Application application;
+
+auto& systemCore = application.system();
 
 auto& display = systemCore.display();
 auto& canvas = systemCore.canvas();
@@ -27,7 +30,7 @@ auto& power = systemCore.power();
 auto& speaker = systemCore.speaker();
 auto& input = systemCore.input();
 
-pocketops::ui::Renderer renderer(canvas);
+auto& renderer = application.renderer();
 
 
 namespace color = pocketops::hal::color;
@@ -930,7 +933,7 @@ void handleListTestEvent(
 
 void setup()
 {
-    if (!systemCore.begin()) {
+    if (!application.begin()) {
         return;
     }
 
@@ -1256,12 +1259,12 @@ void loop()
     using namespace pocketops::input;
     using pocketops::hal::KeyAction;
 
-    if (!systemCore.isReady()) {
+    if (!application.isReady()) {
         delay(100);
         return;
     }
 
-    systemCore.update();
+    application.update();
 
     KeyEvent event{};
 
