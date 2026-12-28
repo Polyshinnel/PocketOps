@@ -14,6 +14,7 @@
 #include "ui/components/Separator.h"
 #include "ui/components/Panel.h"
 #include "ui/components/Button.h"
+#include "ui/components/ProgressBar.h"
 
 pocketops::hal::Hardware hardware;
 pocketops::hal::Display display;
@@ -585,6 +586,186 @@ void testButtonLogic()
     Serial.println("=========================");
 }
 
+void testProgressBars()
+{
+    using namespace pocketops::ui;
+
+    renderer.beginFrame();
+
+    Label title(
+        {0, 0, 240, 20},
+        "UI-06.5 ProgressBar"
+    );
+
+    title.setTextColor(theme::Accent);
+    title.setAlignment(TextAlign::Center);
+    title.render(renderer);
+
+    const uint8_t values[] = {0, 25, 50, 75, 100};
+
+    for (uint8_t i = 0; i < 5; ++i) {
+        const int32_t y = 24 + i * 18;
+
+        ProgressBar bar({4, y, 108, 12});
+
+        bar.setValue(values[i]);
+        bar.render(renderer);
+
+        char buffer[8];
+
+        snprintf(
+            buffer,
+            sizeof(buffer),
+            "%u%%",
+            static_cast<unsigned>(bar.percentage())
+        );
+
+        Label label({116, y - 2, 44, 16}, buffer);
+
+        label.setAlignment(TextAlign::Right);
+        label.render(renderer);
+    }
+
+    ProgressBar verticalA(
+        {168, 24, 18, 84},
+        Orientation::Vertical
+    );
+
+    ProgressBar verticalB(
+        {192, 24, 18, 84},
+        Orientation::Vertical
+    );
+
+    ProgressBar verticalC(
+        {216, 24, 18, 84},
+        Orientation::Vertical
+    );
+
+    verticalA.setValue(25);
+
+    verticalB.setValue(60);
+    verticalB.setFillColor(theme::Warning);
+
+    verticalC.setValue(100);
+    verticalC.setFillColor(theme::Error);
+
+    verticalA.render(renderer);
+    verticalB.render(renderer);
+    verticalC.render(renderer);
+
+    Label footer(
+        {0, 115, 240, 20},
+        "ProgressBar test"
+    );
+
+    footer.setTextColor(theme::TextMuted);
+    footer.setAlignment(TextAlign::Center);
+    footer.render(renderer);
+
+    renderer.endFrame();
+
+    Serial.println("=== PROGRESS BAR DIAGNOSTICS ===");
+
+    Serial.printf(
+        "ProgressBar size: %u bytes\n",
+        static_cast<unsigned>(sizeof(ProgressBar))
+    );
+
+    Serial.println("================================");
+}
+
+
+void testProgressBarLogic()
+{
+    using namespace pocketops::ui;
+
+    ProgressBar bar({0, 0, 100, 12});
+
+    Serial.println("=== PROGRESS BAR LOGIC TEST ===");
+
+    auto check = [](const char* name, bool passed) {
+        Serial.printf(
+            "%s: %s\n",
+            name,
+            passed ? "PASS" : "FAIL"
+        );
+    };
+
+    bar.setValue(50);
+
+    check(
+        "Default range",
+        bar.percentage() == 50
+    );
+
+    bar.setValue(-10);
+
+    check(
+        "Lower clamp",
+        bar.value() == 0 &&
+        bar.percentage() == 0
+    );
+
+    bar.setValue(150);
+
+    check(
+        "Upper clamp",
+        bar.value() == 100 &&
+        bar.percentage() == 100
+    );
+
+    const bool validRange = bar.setRange(-40, 60);
+
+    bar.setValue(20);
+
+    check(
+        "Custom range",
+        validRange && bar.percentage() == 60
+    );
+
+    check(
+        "Reversed range rejected",
+        !bar.setRange(100, 0)
+    );
+
+    check(
+        "Empty range rejected",
+        !bar.setRange(50, 50)
+    );
+
+    check(
+        "Previous range preserved",
+        bar.minimum() == -40 &&
+        bar.maximum() == 60 &&
+        bar.value() == 20
+    );
+
+    bar.setRange(0, 10);
+
+    check(
+        "Range change clamps value",
+        bar.value() == 10
+    );
+
+    bar.setRange(0, 1000000000);
+    bar.setValue(500000000);
+
+    check(
+        "Large integer range",
+        bar.percentage() == 50
+    );
+
+    bar.setRange(INT32_MIN, INT32_MAX);
+    bar.setValue(0);
+
+    check(
+        "Full int32 range",
+        bar.percentage() == 50
+    );
+
+    Serial.println("===============================");
+}
+
 void setup() {
     hardware.begin();
 
@@ -618,7 +799,8 @@ void setup() {
 
     Serial.println("[INFO] Starting renderer test");
 
-    startButtonTest();
+    testProgressBars();
+    testProgressBarLogic();
     printMemoryInfo();
 
     systemReady = true;
@@ -806,9 +988,10 @@ void loop()
                     buttons[focusedButton].setFocused(false);
                     buttonTestActive = false;
 
-                    testComponentStates();
-                    printRendererInfo();
+                    testProgressBars();
+                    testProgressBarLogic();
                     printMemoryInfo();
+
                     continue;
 
                 case Key::F7:
