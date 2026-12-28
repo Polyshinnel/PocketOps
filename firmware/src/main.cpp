@@ -17,19 +17,21 @@
 #include "ui/components/ProgressBar.h"
 #include "ui/components/ListItem.h"
 #include "ui/components/List.h"
+#include "core/System.h"
 
-pocketops::hal::Hardware hardware;
-pocketops::hal::Display display;
-pocketops::hal::Canvas canvas;
+pocketops::core::System systemCore;
+
+auto& display = systemCore.display();
+auto& canvas = systemCore.canvas();
+auto& power = systemCore.power();
+auto& speaker = systemCore.speaker();
+auto& input = systemCore.input();
+
 pocketops::ui::Renderer renderer(canvas);
-pocketops::hal::Power power;
-pocketops::hal::Speaker speaker;
-pocketops::input::InputManager input;
 
 
 namespace color = pocketops::hal::color;
 namespace theme = pocketops::ui::theme;
-bool systemReady = false;
 
 pocketops::ui::Button buttons[] = {
     pocketops::ui::Button({4, 28, 232, 24}, "Настройки"),
@@ -926,45 +928,15 @@ void handleListTestEvent(
     }
 }
 
-void setup() {
-    hardware.begin();
-
-    Serial.begin(115200);
-    delay(1000);
-
-    Serial.println("=== POCKETOPS BOOT ===");
-
-    if (speaker.begin()) {
-        Serial.println("[OK] Speaker initialized");
-    } else {
-        Serial.println("[WARN] Speaker initialization failed");
-    }
-
-    if (!display.begin()) {
-        Serial.println("[ERROR] Display initialization failed");
+void setup()
+{
+    if (!systemCore.begin()) {
         return;
     }
-
-    Serial.println("[OK] Display initialized");
-
-    if (!canvas.begin(display.width(), display.height())) {
-        Serial.println("[ERROR] Canvas initialization failed");
-        return;
-    }
-
-    Serial.printf(
-        "[OK] Canvas initialized: %lu bytes\n",
-        static_cast<unsigned long>(canvas.bufferSize())
-    );
-
-    Serial.println("[INFO] Starting renderer test");
 
     startListTest();
+
     printMemoryInfo();
-
-    systemReady = true;
-
-    Serial.println("[OK] System ready");
 }
 
 void printKeyEvent(
@@ -1281,18 +1253,18 @@ void testListLogic()
 
 void loop()
 {
-    using pocketops::input::Key;
+    using namespace pocketops::input;
     using pocketops::hal::KeyAction;
 
-    if (!systemReady) {
-        delay(1000);
+    if (!systemCore.isReady()) {
+        delay(100);
         return;
     }
 
-    hardware.update();
-    input.update();
+    systemCore.update();
 
-    pocketops::input::KeyEvent event;
+    KeyEvent event{};
+
 
     while (input.pollEvent(event)) {
         printKeyEvent(event);
@@ -1358,11 +1330,15 @@ void loop()
                     continue;
                     
                 case Key::F11:
-                    speaker.tone(1000, 5000);
+                    if (systemCore.isSpeakerAvailable()) {
+                        speaker.tone(1000, 5000);
+                    }
                     continue;
 
                 case Key::F12:
-                    speaker.stop();
+                    if (systemCore.isSpeakerAvailable()) {
+                        speaker.stop();
+                    }
                     continue;
 
                 default:
