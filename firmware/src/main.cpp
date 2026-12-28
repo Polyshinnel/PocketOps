@@ -15,6 +15,8 @@
 #include "ui/components/Panel.h"
 #include "ui/components/Button.h"
 #include "ui/components/ProgressBar.h"
+#include "ui/components/ListItem.h"
+#include "ui/components/List.h"
 
 pocketops::hal::Hardware hardware;
 pocketops::hal::Display display;
@@ -34,6 +36,26 @@ pocketops::ui::Button buttons[] = {
     pocketops::ui::Button({4, 56, 232, 24}, "Диагностика"),
     pocketops::ui::Button({4, 84, 232, 24}, "Недоступно")
 };
+
+pocketops::ui::ListItem menuItems[] = {
+    pocketops::ui::ListItem("Серверы", ">"),
+    pocketops::ui::ListItem("Контейнеры", ">"),
+    pocketops::ui::ListItem("Развёртывания", ">"),
+    pocketops::ui::ListItem("Мониторинг", ">"),
+    pocketops::ui::ListItem("Сеть", ">"),
+    pocketops::ui::ListItem("Диагностика", ">"),
+    pocketops::ui::ListItem("Файлы", ">"),
+    pocketops::ui::ListItem("Терминал", ">"),
+    pocketops::ui::ListItem("Обновления", ">"),
+    pocketops::ui::ListItem("Настройки", ">")
+};
+
+pocketops::ui::List menuList(
+    {4, 26, 232, 88},
+    22
+);
+
+bool listTestActive = false;
 
 uint8_t focusedButton = 0;
 uint32_t buttonActivations = 0;
@@ -766,6 +788,144 @@ void testProgressBarLogic()
     Serial.println("===============================");
 }
 
+void renderListTest()
+{
+    using namespace pocketops::ui;
+
+    renderer.beginFrame();
+
+    Label title(
+        {4, 0, 232, 22},
+        "PocketOps"
+    );
+
+    title.setTextColor(theme::Accent);
+    title.render(renderer);
+
+    Separator header({4, 22, 232, 2});
+    header.render(renderer);
+
+    menuList.render(renderer);
+
+    Separator footerLine({4, 115, 232, 2});
+    footerLine.render(renderer);
+
+    Label navigation(
+        {4, 117, 140, 18},
+        "↑↓ Navigate"
+    );
+
+    navigation.setTextColor(theme::TextMuted);
+    navigation.render(renderer);
+
+    char buffer[24];
+
+    snprintf(
+        buffer,
+        sizeof(buffer),
+        "%ld/%ld",
+        static_cast<long>(
+            menuList.selectedIndex() + 1
+        ),
+        static_cast<long>(menuList.count())
+    );
+
+    Label position(
+        {150, 117, 86, 18},
+        buffer
+    );
+
+    position.setAlignment(TextAlign::Right);
+    position.setTextColor(theme::TextMuted);
+    position.render(renderer);
+
+    renderer.endFrame();
+}
+
+void startListTest()
+{
+    using namespace pocketops::ui;
+
+    buttons[focusedButton].setFocused(false);
+    buttonTestActive = false;
+
+    // Disable OTA menu item for testing
+    menuItems[8].setEnabled(false);
+
+    menuList.setItems(
+        menuItems,
+        sizeof(menuItems) / sizeof(menuItems[0])
+    );
+
+    menuList.setFocused(true);
+
+    listTestActive = true;
+
+    renderListTest();
+
+    Serial.println("=== LIST DIAGNOSTICS ===");
+
+    Serial.printf(
+        "ListItem size: %u bytes\n",
+        static_cast<unsigned>(sizeof(ListItem))
+    );
+
+    Serial.printf(
+        "List size: %u bytes\n",
+        static_cast<unsigned>(sizeof(List))
+    );
+
+    Serial.printf(
+        "Visible items: %ld\n",
+        static_cast<long>(menuList.visibleCount())
+    );
+
+    Serial.println("========================");
+}
+
+void handleListTestEvent(
+    const pocketops::input::KeyEvent& event
+)
+{
+    using namespace pocketops::ui;
+
+    const ListEvent result =
+        menuList.handleEvent(event);
+
+    switch (result) {
+        case ListEvent::SelectionChanged:
+            Serial.printf(
+                "[LIST] Selected: %ld Offset: %ld\n",
+                static_cast<long>(
+                    menuList.selectedIndex()
+                ),
+                static_cast<long>(
+                    menuList.scrollOffset()
+                )
+            );
+
+            renderListTest();
+            break;
+
+        case ListEvent::Activated: {
+            const auto* item =
+                menuList.selectedItem();
+
+            if (item) {
+                Serial.printf(
+                    "[LIST] Activated: %s\n",
+                    item->text()
+                );
+            }
+
+            break;
+        }
+
+        case ListEvent::None:
+            break;
+    }
+}
+
 void setup() {
     hardware.begin();
 
@@ -799,8 +959,7 @@ void setup() {
 
     Serial.println("[INFO] Starting renderer test");
 
-    testProgressBars();
-    testProgressBarLogic();
+    startListTest();
     printMemoryInfo();
 
     systemReady = true;
@@ -943,6 +1102,183 @@ void testComponentMemory()
     Serial.println("=============================");
 }
 
+
+void testListLogic()
+{
+    using namespace pocketops::ui;
+    using namespace pocketops::input;
+    using pocketops::hal::KeyAction;
+
+    ListItem items[] = {
+        ListItem("A"),
+        ListItem("B"),
+        ListItem("C"),
+        ListItem("D"),
+        ListItem("E"),
+        ListItem("F")
+    };
+
+    List list({0, 0, 100, 88}, 22);
+
+    auto check = [](const char* name, bool passed) {
+        Serial.printf(
+            "%s: %s\n",
+            name,
+            passed ? "PASS" : "FAIL"
+        );
+    };
+
+    Serial.println("=== LIST LOGIC TEST ===");
+
+    list.setItems(items, 6);
+
+    check(
+        "Initial selection",
+        list.selectedIndex() == 0
+    );
+
+    check(
+        "Visible count",
+        list.visibleCount() == 4
+    );
+
+    list.setSelectedIndex(3);
+
+    check(
+        "Selection inside viewport",
+        list.scrollOffset() == 0
+    );
+
+    list.moveDown();
+
+    check(
+        "Scroll down",
+        list.selectedIndex() == 4 &&
+        list.scrollOffset() == 1
+    );
+
+    list.moveDown();
+
+    check(
+        "Last item visible",
+        list.selectedIndex() == 5 &&
+        list.scrollOffset() == 2
+    );
+
+    list.moveDown();
+
+    check(
+        "Wrap to first",
+        list.selectedIndex() == 0 &&
+        list.scrollOffset() == 0
+    );
+
+    list.moveUp();
+
+    check(
+        "Wrap to last",
+        list.selectedIndex() == 5 &&
+        list.scrollOffset() == 2
+    );
+
+    list.setSelectedIndex(1);
+
+    check(
+        "Scroll up",
+        list.scrollOffset() == 1
+    );
+
+    items[2].setEnabled(false);
+
+    list.moveDown();
+
+    check(
+        "Skip disabled item",
+        list.selectedIndex() == 3
+    );
+
+    check(
+        "Reject disabled selection",
+        !list.setSelectedIndex(2)
+    );
+
+    list.setWrapNavigation(false);
+    list.setSelectedIndex(5);
+
+    check(
+        "Stop at boundary",
+        !list.moveDown() &&
+        list.selectedIndex() == 5
+    );
+
+    KeyEvent event{};
+    event.key = Key::Enter;
+    event.action = KeyAction::Pressed;
+
+    list.handleEvent(event);
+
+    event.action = KeyAction::Released;
+
+    check(
+        "Enter activation",
+        list.handleEvent(event) ==
+            ListEvent::Activated
+    );
+
+    event.action = KeyAction::Pressed;
+    list.handleEvent(event);
+
+    list.moveUp();
+
+    event.action = KeyAction::Released;
+
+    check(
+        "Selection change cancels activation",
+        list.handleEvent(event) ==
+            ListEvent::None
+    );
+
+    event.action = KeyAction::Pressed;
+    list.handleEvent(event);
+
+    list.setFocused(false);
+    list.setFocused(true);
+
+    event.action = KeyAction::Released;
+
+    check(
+        "Focus loss cancels activation",
+        list.handleEvent(event) ==
+            ListEvent::None
+    );
+
+    for (auto& item : items) {
+        item.setEnabled(false);
+    }
+
+    list.setItems(items, 6);
+
+    check(
+        "All items disabled",
+        list.selectedIndex() == List::NoSelection &&
+        !list.moveDown() &&
+        !list.moveUp()
+    );
+
+    list.setItems(nullptr, 0);
+
+    check(
+        "Empty list",
+        list.selectedItem() == nullptr &&
+        list.selectedIndex() == List::NoSelection &&
+        list.scrollOffset() == 0 &&
+        !list.moveDown()
+    );
+
+    Serial.println("=======================");
+}
+
+
 void loop()
 {
     using pocketops::input::Key;
@@ -987,6 +1323,8 @@ void loop()
                 case Key::F6:
                     buttons[focusedButton].setFocused(false);
                     buttonTestActive = false;
+                    menuList.setFocused(false);
+                    listTestActive = false;
 
                     testProgressBars();
                     testProgressBarLogic();
@@ -997,24 +1335,28 @@ void loop()
                 case Key::F7:
                     buttons[focusedButton].setFocused(false);
                     buttonTestActive = false;
+                    menuList.setFocused(false);
+                    listTestActive = false;
 
                     testComponentMemory();
                     continue;
 
                 case Key::F8:
                     testButtonLogic();
+                    testListLogic();
                     printMemoryInfo();
                     continue;
 
                 case Key::F9:
+                    menuList.setFocused(false);
+                    listTestActive = false;
                     startButtonTest();
                     continue;
 
                 case Key::F10:
-                    speaker.setVolume(128);
-                    speaker.tone(1000, 500);
+                    startListTest();
                     continue;
-
+                    
                 case Key::F11:
                     speaker.tone(1000, 5000);
                     continue;
@@ -1026,6 +1368,22 @@ void loop()
                 default:
                     break;
             }
+        }
+
+        if (listTestActive) {
+            if (
+                event.key == Key::Escape &&
+                event.action == KeyAction::Pressed
+            ) {
+                menuList.setFocused(false);
+                listTestActive = false;
+
+                testComponents();
+            } else {
+                handleListTestEvent(event);
+            }
+
+            continue;
         }
 
         // Active screen events
