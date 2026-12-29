@@ -21,6 +21,8 @@
 #include "core/Application.h"
 #include "diagnostics/MemoryDiagnostics.h"
 #include "diagnostics/InputDiagnostics.h"
+#include "diagnostics/PowerDiagnostics.h"
+#include "diagnostics/RendererDiagnostics.h"
 
 pocketops::core::Application application;
 
@@ -39,6 +41,8 @@ namespace color = pocketops::hal::color;
 namespace theme = pocketops::ui::theme;
 namespace memoryDiag = pocketops::diagnostics::memory;
 namespace inputDiag = pocketops::diagnostics::input;
+namespace powerDiag = pocketops::diagnostics::power;
+namespace rendererDiag = pocketops::diagnostics::renderer;
 
 pocketops::ui::Button buttons[] = {
     pocketops::ui::Button({4, 28, 232, 24}, "Настройки"),
@@ -249,36 +253,6 @@ void testRenderer() {
     );
 
     renderer.endFrame();
-}
-
-void printRendererInfo() {
-    const auto latin = renderer.measureText("PocketOps");
-    const auto cyrillic = renderer.measureText("Привет");
-    const auto ascii = renderer.measureText("Hello!");
-
-    Serial.println("=== RENDERER DIAGNOSTICS ===");
-
-    Serial.printf(
-        "Font height: %ld px\n",
-        static_cast<long>(latin.height)
-    );
-
-    Serial.printf(
-        "PocketOps: %ld px\n",
-        static_cast<long>(latin.width)
-    );
-
-    Serial.printf(
-        "Cyrillic (6 chars): %ld px\n",
-        static_cast<long>(cyrillic.width)
-    );
-
-    Serial.printf(
-        "ASCII (6 chars): %ld px\n",
-        static_cast<long>(ascii.width)
-    );
-
-    Serial.println("============================");
 }
 
 void testLabel()
@@ -898,74 +872,147 @@ void handleListTestEvent(
     }
 }
 
+void renderPowerInfo()
+{
+    using namespace pocketops::ui;
+
+    const auto snapshot = powerDiag::capture(power);
+
+    powerDiag::print(snapshot);
+
+    renderer.beginFrame();
+
+    Label title(
+        {0, 0, 240, 22},
+        "Система питания"
+    );
+
+    title.setTextColor(theme::Accent);
+    title.setAlignment(TextAlign::Center);
+    title.render(renderer);
+
+    Separator header({4, 22, 232, 2});
+    header.render(renderer);
+
+    Panel panel({4, 28, 232, 78});
+    panel.render(renderer);
+
+    Label levelTitle({12, 30, 120, 20}, "Заряд");
+
+    levelTitle.setBackgroundColor(theme::Surface);
+    levelTitle.render(renderer);
+
+    char levelBuffer[16];
+
+    if (snapshot.isLevelValid()) {
+        snprintf(
+            levelBuffer,
+            sizeof(levelBuffer),
+            "%ld%%",
+            static_cast<long>(snapshot.level)
+        );
+    } else {
+        snprintf(
+            levelBuffer,
+            sizeof(levelBuffer),
+            "N/A"
+        );
+    }
+
+    Label levelValue(
+        {136, 30, 92, 20},
+        levelBuffer
+    );
+
+    levelValue.setAlignment(TextAlign::Right);
+    levelValue.setBackgroundColor(theme::Surface);
+
+    levelValue.setTextColor(
+        snapshot.isLevelValid()
+            ? theme::Accent
+            : theme::TextMuted
+    );
+
+    levelValue.render(renderer);
+
+    ProgressBar battery({12, 52, 216, 16});
+
+    battery.setBackgroundColor(theme::Background);
+
+    if (snapshot.isLevelValid()) {
+        battery.setValue(snapshot.level);
+
+        if (snapshot.level <= 15) {
+            battery.setFillColor(theme::Error);
+        } else if (snapshot.level <= 30) {
+            battery.setFillColor(theme::Warning);
+        }
+    }
+
+    battery.render(renderer);
+
+    Label voltageTitle(
+        {12, 76, 126, 24},
+        "Напряжение"
+    );
+
+    voltageTitle.setTextColor(theme::TextMuted);
+    voltageTitle.setBackgroundColor(theme::Surface);
+    voltageTitle.render(renderer);
+
+    char voltageBuffer[24];
+
+    if (snapshot.isVoltageValid()) {
+        snprintf(
+            voltageBuffer,
+            sizeof(voltageBuffer),
+            "%ld мВ",
+            static_cast<long>(snapshot.voltageMv)
+        );
+    } else {
+        snprintf(
+            voltageBuffer,
+            sizeof(voltageBuffer),
+            "N/A"
+        );
+    }
+
+    Label voltageValue(
+        {138, 76, 90, 24},
+        voltageBuffer
+    );
+
+    voltageValue.setAlignment(TextAlign::Right);
+    voltageValue.setBackgroundColor(theme::Surface);
+    voltageValue.render(renderer);
+
+    Separator footerLine({4, 114, 232, 2});
+    footerLine.render(renderer);
+
+    Label footer(
+        {0, 116, 240, 19},
+        "Enter Refresh"
+    );
+
+    footer.setTextColor(theme::TextMuted);
+    footer.setAlignment(TextAlign::Center);
+    footer.render(renderer);
+
+    renderer.endFrame();
+}
+
 void setup()
 {
     if (!application.begin()) {
         return;
     }
 
-    startListTest();
+    renderPowerInfo();
 
     memoryDiag::print();
 }
 
 
-void printPowerInfo() {
-    const int32_t level = power.batteryLevel();
-    const int32_t voltage = power.batteryVoltageMv();
-
-    Serial.println("=== POWER DIAGNOSTICS ===");
-
-    Serial.printf(
-        "Battery level: %ld %%\n",
-        static_cast<long>(level)
-    );
-
-    Serial.printf(
-        "Battery voltage: %ld mV\n",
-        static_cast<long>(voltage)
-    );
-
-    Serial.println("=========================");
-
-    char buffer[48];
-
-    display.clear(color::Black);
-    display.setCursor(0, 0);
-
-    display.setTextColor(color::Green);
-    display.println("PocketOps v0.0.1");
-
-    display.setTextColor(color::White);
-    display.println("Система питания");
-    display.println("");
-
-    if (voltage > 0 && level >= 0 && level <= 100) {
-        snprintf(
-            buffer,
-            sizeof(buffer),
-            "Заряд: %ld%%",
-            static_cast<long>(level)
-        );
-
-        display.println(buffer);
-    } else {
-        display.println("Заряд: N/A");
-    }
-
-    if (voltage > 0) {
-        snprintf(
-            buffer,
-            sizeof(buffer),
-            "Напряжение: %ld мВ",
-            static_cast<long>(voltage)
-        );
-
-        display.println(buffer);
-    } else {
-        display.println("Напряжение: N/A");
-    }
-}
 
 
 void testComponentMemory()
@@ -1272,6 +1319,7 @@ void loop()
                 case Key::F8:
                     testButtonLogic();
                     testListLogic();
+                    rendererDiag::print(renderer);
                     memoryDiag::print();
                     continue;
 
@@ -1334,13 +1382,6 @@ void loop()
             continue;
         }
 
-        // Legacy diagnostics
-        if (
-            event.key == Key::Enter &&
-            event.action == KeyAction::Pressed
-        ) {
-            printPowerInfo();
-        }
     }
 
     delay(1);
