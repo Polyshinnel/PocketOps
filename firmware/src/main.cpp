@@ -5,23 +5,16 @@
 #include "development/ButtonTestScreen.h"
 #include "development/ComponentTests.h"
 #include "development/GraphicsTests.h"
+#include "development/ListTestScreen.h"
 #include "diagnostics/InputDiagnostics.h"
 #include "diagnostics/MemoryDiagnostics.h"
 #include "diagnostics/PowerDiagnostics.h"
 #include "diagnostics/RenderDiagnostics.h"
-#include "fonts/PocketOpsMono.h"
-#include "hal/Canvas.h"
-#include "hal/Color.h"
 #include "hal/Display.h"
-#include "hal/Hardware.h"
-#include "hal/Power.h"
 #include "hal/Speaker.h"
 #include "input/InputManager.h"
 #include "ui/Renderer.h"
-#include "ui/components/Button.h"
 #include "ui/components/Label.h"
-#include "ui/components/List.h"
-#include "ui/components/ListItem.h"
 #include "ui/components/Panel.h"
 #include "ui/components/ProgressBar.h"
 #include "ui/components/Separator.h"
@@ -39,7 +32,6 @@ auto &input = systemCore.input();
 
 auto &renderer = application.renderer();
 
-namespace color = pocketops::hal::color;
 namespace theme = pocketops::ui::theme;
 namespace memoryDiag = pocketops::diagnostics::memory;
 namespace inputDiag = pocketops::diagnostics::input;
@@ -48,129 +40,12 @@ namespace rendererDiag = pocketops::diagnostics::renderer;
 namespace graphicsTests = pocketops::development::graphics;
 namespace componentTests = pocketops::development::components;
 pocketops::development::ButtonTestScreen buttonTestScreen(renderer);
-
-pocketops::ui::Button buttons[] = {
-    pocketops::ui::Button({4, 28, 232, 24}, "Настройки"),
-    pocketops::ui::Button({4, 56, 232, 24}, "Диагностика"),
-    pocketops::ui::Button({4, 84, 232, 24}, "Недоступно")};
-
-pocketops::ui::ListItem menuItems[] = {
-    pocketops::ui::ListItem("Серверы", ">"),
-    pocketops::ui::ListItem("Контейнеры", ">"),
-    pocketops::ui::ListItem("Развёртывания", ">"),
-    pocketops::ui::ListItem("Мониторинг", ">"),
-    pocketops::ui::ListItem("Сеть", ">"),
-    pocketops::ui::ListItem("Диагностика", ">"),
-    pocketops::ui::ListItem("Файлы", ">"),
-    pocketops::ui::ListItem("Терминал", ">"),
-    pocketops::ui::ListItem("Обновления", ">"),
-    pocketops::ui::ListItem("Настройки", ">")};
-
-pocketops::ui::List menuList({4, 26, 232, 88}, 22);
-
-bool listTestActive = false;
+pocketops::development::ListTestScreen listTestScreen(renderer);
 
 uint8_t focusedButton = 0;
 uint32_t buttonActivations = 0;
 
 bool buttonTestActive = false;
-
-void renderListTest() {
-  using namespace pocketops::ui;
-
-  renderer.beginFrame();
-
-  Label title({4, 0, 232, 22}, "PocketOps");
-
-  title.setTextColor(theme::Accent);
-  title.render(renderer);
-
-  Separator header({4, 22, 232, 2});
-  header.render(renderer);
-
-  menuList.render(renderer);
-
-  Separator footerLine({4, 115, 232, 2});
-  footerLine.render(renderer);
-
-  Label navigation({4, 117, 140, 18}, "↑↓ Navigate");
-
-  navigation.setTextColor(theme::TextMuted);
-  navigation.render(renderer);
-
-  char buffer[24];
-
-  snprintf(buffer, sizeof(buffer), "%ld/%ld",
-           static_cast<long>(menuList.selectedIndex() + 1),
-           static_cast<long>(menuList.count()));
-
-  Label position({150, 117, 86, 18}, buffer);
-
-  position.setAlignment(TextAlign::Right);
-  position.setTextColor(theme::TextMuted);
-  position.render(renderer);
-
-  renderer.endFrame();
-}
-
-void startListTest() {
-  using namespace pocketops::ui;
-
-  buttons[focusedButton].setFocused(false);
-  buttonTestActive = false;
-
-  // Disable OTA menu item for testing
-  menuItems[8].setEnabled(false);
-
-  menuList.setItems(menuItems, sizeof(menuItems) / sizeof(menuItems[0]));
-
-  menuList.setFocused(true);
-
-  listTestActive = true;
-
-  renderListTest();
-
-  Serial.println("=== LIST DIAGNOSTICS ===");
-
-  Serial.printf("ListItem size: %u bytes\n",
-                static_cast<unsigned>(sizeof(ListItem)));
-
-  Serial.printf("List size: %u bytes\n", static_cast<unsigned>(sizeof(List)));
-
-  Serial.printf("Visible items: %ld\n",
-                static_cast<long>(menuList.visibleCount()));
-
-  Serial.println("========================");
-}
-
-void handleListTestEvent(const pocketops::input::KeyEvent &event) {
-  using namespace pocketops::ui;
-
-  const ListEvent result = menuList.handleEvent(event);
-
-  switch (result) {
-  case ListEvent::SelectionChanged:
-    Serial.printf("[LIST] Selected: %ld Offset: %ld\n",
-                  static_cast<long>(menuList.selectedIndex()),
-                  static_cast<long>(menuList.scrollOffset()));
-
-    renderListTest();
-    break;
-
-  case ListEvent::Activated: {
-    const auto *item = menuList.selectedItem();
-
-    if (item) {
-      Serial.printf("[LIST] Activated: %s\n", item->text());
-    }
-
-    break;
-  }
-
-  case ListEvent::None:
-    break;
-  }
-}
 
 void renderPowerInfo() {
   using namespace pocketops::ui;
@@ -271,7 +146,7 @@ void setup() {
     return;
   }
 
-  renderPowerInfo();
+  listTestScreen.open();
 
   memoryDiag::print();
 }
@@ -316,10 +191,8 @@ void loop() {
         continue;
 
       case Key::F6:
-        buttons[focusedButton].setFocused(false);
         buttonTestActive = false;
-        menuList.setFocused(false);
-        listTestActive = false;
+        listTestScreen.close();
 
         componentTests::testProgressBars(renderer);
         componentTests::testProgressBarLogic();
@@ -328,10 +201,8 @@ void loop() {
         continue;
 
       case Key::F7:
-        buttons[focusedButton].setFocused(false);
         buttonTestActive = false;
-        menuList.setFocused(false);
-        listTestActive = false;
+        listTestScreen.close();
 
         componentTests::testComponentMemory(renderer);
         continue;
@@ -344,13 +215,13 @@ void loop() {
         continue;
 
       case Key::F9:
-        menuList.setFocused(false);
-        listTestActive = false;
+        listTestScreen.close();
         buttonTestScreen.open();
         continue;
 
       case Key::F10:
-        startListTest();
+        buttonTestScreen.close();
+        listTestScreen.open();
         continue;
 
       case Key::F11:
@@ -386,14 +257,13 @@ void loop() {
       }
     }
 
-    if (listTestActive) {
+    if (listTestScreen.isActive()) {
       if (event.key == Key::Escape && event.action == KeyAction::Pressed) {
-        menuList.setFocused(false);
-        listTestActive = false;
+        listTestScreen.close();
 
         componentTests::testComponents(renderer);
       } else {
-        handleListTestEvent(event);
+        listTestScreen.handleEvent(event);
       }
 
       continue;
@@ -402,7 +272,6 @@ void loop() {
     // Active screen events
     if (buttonTestScreen.isActive()) {
       if (event.key == Key::Escape && event.action == KeyAction::Pressed) {
-        buttons[focusedButton].setFocused(false);
         buttonTestScreen.close();
         componentTests::testComponents(renderer);
       } else {
