@@ -1,7 +1,7 @@
 #pragma once
 
 #include "core/System.h"
-#include "input/KeyEvent.h"
+#include "core/events/EventHandler.h"
 #include "ui/Renderer.h"
 
 #include "development/screens/ButtonTestScreen.h"
@@ -10,7 +10,7 @@
 
 namespace pocketops::development {
 
-class DevelopmentMode {
+class DevelopmentMode final : public core::events::EventHandler {
 public:
   DevelopmentMode(core::System &system, ui::Renderer &renderer);
 
@@ -18,7 +18,10 @@ public:
   DevelopmentMode &operator=(const DevelopmentMode &) = delete;
 
   void begin();
+
   void update();
+
+  core::events::EventResult handleEvent(const input::KeyEvent &event) override;
 
 private:
   core::System &_system;
@@ -28,9 +31,7 @@ private:
   ListTestScreen _listScreen;
   PowerTestScreen _powerScreen;
 
-  void handleEvent(const input::KeyEvent &event);
-
-  bool handleGlobalShortcut(const input::KeyEvent &event);
+  bool handleDevelopmentShortcut(const input::KeyEvent &event);
 
   void closeInteractiveScreens();
 };

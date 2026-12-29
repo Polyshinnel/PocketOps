@@ -1,5 +1,6 @@
 #include "development/DevelopmentMode.h"
 
+#include "core/shortcuts/SystemShortcuts.h"
 #include "development/tests/ComponentTests.h"
 #include "development/tests/GraphicsTests.h"
 
@@ -10,11 +11,15 @@
 namespace pocketops::development {
 
 using namespace pocketops::input;
-using pocketops::hal::KeyAction;
+using core::events::EventResult;
+using hal::KeyAction;
+using input::Key;
 
 namespace memoryDiag = pocketops::diagnostics::memory;
 namespace inputDiag = pocketops::diagnostics::input;
 namespace rendererDiag = pocketops::diagnostics::renderer;
+namespace componentTests = pocketops::development::components;
+namespace graphicsTests = pocketops::development::graphics;
 
 DevelopmentMode::DevelopmentMode(core::System &system, ui::Renderer &renderer)
     : _system(system), _renderer(renderer), _buttonScreen(renderer),
@@ -28,10 +33,16 @@ void DevelopmentMode::begin() {
 }
 
 void DevelopmentMode::update() {
-  KeyEvent event{};
+  core::shortcuts::SystemShortcuts systemShortcuts(_system.display());
+
+  input::KeyEvent event{};
 
   while (_system.input().pollEvent(event)) {
     inputDiag::print(event);
+
+    if (systemShortcuts.handleEvent(event) == EventResult::Consumed) {
+      continue;
+    }
 
     handleEvent(event);
   }
@@ -43,120 +54,156 @@ void DevelopmentMode::closeInteractiveScreens() {
   _powerScreen.close();
 }
 
-bool DevelopmentMode::handleGlobalShortcut(const input::KeyEvent &event) {
-  if (event.action != KeyAction::Pressed) {
+bool DevelopmentMode::handleDevelopmentShortcut(const input::KeyEvent &event) {
+  switch (event.key) {
+  case Key::F6:
+  case Key::F7:
+  case Key::F8:
+  case Key::F9:
+  case Key::F10:
+  case Key::F11:
+  case Key::F12:
+    break;
+
+  default:
     return false;
   }
 
+  if (event.action != KeyAction::Pressed) {
+    return true;
+  }
+
   switch (event.key) {
-  case Key::F1:
-    _system.display().setBrightness(32);
-    return true;
-
-  case Key::F2:
-    _system.display().setBrightness(128);
-    return true;
-
-  case Key::F3:
-    _system.display().setBrightness(255);
-    return true;
-
-  case Key::F4:
-    _system.display().sleep();
-    return true;
-
-  case Key::F5:
-    _system.display().wakeup();
-    return true;
-
   case Key::F6:
     closeInteractiveScreens();
 
-    components::testProgressBars(_renderer);
-    components::testProgressBarLogic();
+    componentTests::testProgressBars(_renderer);
+    componentTests::testProgressBarLogic();
 
     memoryDiag::print();
-    return true;
+
+    break;
 
   case Key::F7:
     closeInteractiveScreens();
 
-    components::testComponentMemory(_renderer);
-    return true;
+    componentTests::testComponentMemory(_renderer);
+
+    break;
 
   case Key::F8:
-    components::testButtonLogic();
-    components::testListLogic();
+    componentTests::testButtonLogic();
+    componentTests::testListLogic();
 
     rendererDiag::print(_renderer);
     memoryDiag::print();
-    return true;
+
+    break;
 
   case Key::F9:
     closeInteractiveScreens();
+
     _buttonScreen.open();
-    return true;
+
+    break;
 
   case Key::F10:
     closeInteractiveScreens();
+
     _listScreen.open();
-    return true;
+
+    break;
 
   case Key::F11:
     if (_system.isSpeakerAvailable()) {
       _system.speaker().tone(1000, 500);
     }
-    return true;
+
+    break;
 
   case Key::F12:
     if (_system.isSpeakerAvailable()) {
       _system.speaker().stop();
     }
-    return true;
+
+    break;
 
   default:
-    return false;
+    break;
   }
+
+  return true;
 }
 
-void DevelopmentMode::handleEvent(const input::KeyEvent &event) {
-  if (handleGlobalShortcut(event)) {
-    return;
+EventResult DevelopmentMode::handleEvent(const input::KeyEvent &event) {
+  if (handleDevelopmentShortcut(event)) {
+    return EventResult::Consumed;
   }
 
-  if (event.action == KeyAction::Pressed && event.key == Key::Character &&
-      event.modifiers == modifier::None) {
+  if (_listScreen.isActive()) {
+    if (event.key == Key::Escape && event.action == KeyAction::Pressed) {
+      _listScreen.close();
+
+      componentTests::testComponents(_renderer);
+    } else {
+      _listScreen.handleEvent(event);
+    }
+
+    return EventResult::Consumed;
+  }
+
+  if (_buttonScreen.isActive()) {
+    if (event.key == Key::Escape && event.action == KeyAction::Pressed) {
+      _buttonScreen.close();
+
+      componentTests::testComponents(_renderer);
+    } else {
+      _buttonScreen.handleEvent(event);
+    }
+
+    return EventResult::Consumed;
+  }
+
+  if (_powerScreen.isActive()) {
+    if (event.key == Key::Escape && event.action == KeyAction::Pressed) {
+      _powerScreen.close();
+      componentTests::testComponents(_renderer);
+    } else {
+      _powerScreen.handleEvent(event);
+    }
+
+    return EventResult::Consumed;
+  }
+
+  if (event.key == Key::Character && event.modifiers == input::modifier::None) {
     switch (event.character) {
     case U'1':
-      closeInteractiveScreens();
-      graphics::testRenderer(_renderer);
-      return;
+      if (event.action == KeyAction::Pressed) {
+        graphicsTests::testRenderer(_renderer);
+      }
+
+      return EventResult::Consumed;
+
     case U'2':
-      closeInteractiveScreens();
-      graphics::testLabel(_renderer);
-      return;
+      if (event.action == KeyAction::Pressed) {
+        graphicsTests::testLabel(_renderer);
+      }
+
+      return EventResult::Consumed;
+
     default:
       break;
     }
   }
 
-  if (_listScreen.isActive() || _buttonScreen.isActive() ||
-      _powerScreen.isActive()) {
-    if (event.key == Key::Escape && event.action == KeyAction::Pressed) {
-      closeInteractiveScreens();
-      components::testComponents(_renderer);
-    } else if (_listScreen.isActive()) {
-      _listScreen.handleEvent(event);
-    } else if (_buttonScreen.isActive()) {
-      _buttonScreen.handleEvent(event);
-    } else {
-      _powerScreen.handleEvent(event);
+  if (event.key == Key::Enter) {
+    if (event.action == KeyAction::Pressed) {
+      _powerScreen.open();
     }
-    return;
+
+    return EventResult::Consumed;
   }
 
-  if (event.key == Key::Enter && event.action == KeyAction::Pressed) {
-    _powerScreen.open();
-  }
+  return EventResult::Ignored;
 }
 } // namespace pocketops::development
