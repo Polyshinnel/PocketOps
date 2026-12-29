@@ -19,6 +19,8 @@
 #include "ui/components/List.h"
 #include "core/System.h"
 #include "core/Application.h"
+#include "diagnostics/MemoryDiagnostics.h"
+#include "diagnostics/InputDiagnostics.h"
 
 pocketops::core::Application application;
 
@@ -35,6 +37,8 @@ auto& renderer = application.renderer();
 
 namespace color = pocketops::hal::color;
 namespace theme = pocketops::ui::theme;
+namespace memoryDiag = pocketops::diagnostics::memory;
+namespace inputDiag = pocketops::diagnostics::input;
 
 pocketops::ui::Button buttons[] = {
     pocketops::ui::Button({4, 28, 232, 24}, "Настройки"),
@@ -183,43 +187,6 @@ void handleButtonTestEvent(
         renderButtonTest();
     }
 }
-
-void printMemoryInfo() {
-    Serial.println("=== MEMORY DIAGNOSTICS ===");
-
-    Serial.printf(
-        "Heap size: %lu bytes\n",
-        static_cast<unsigned long>(ESP.getHeapSize())
-    );
-
-    Serial.printf(
-        "Free heap: %lu bytes\n",
-        static_cast<unsigned long>(ESP.getFreeHeap())
-    );
-
-    Serial.printf(
-        "Min free heap: %lu bytes\n",
-        static_cast<unsigned long>(ESP.getMinFreeHeap())
-    );
-
-    Serial.printf(
-        "Max alloc heap: %lu bytes\n",
-        static_cast<unsigned long>(ESP.getMaxAllocHeap())
-    );
-
-    Serial.printf(
-        "PSRAM size: %lu bytes\n",
-        static_cast<unsigned long>(ESP.getPsramSize())
-    );
-
-    Serial.printf(
-        "Free PSRAM: %lu bytes\n",
-        static_cast<unsigned long>(ESP.getFreePsram())
-    );
-
-    Serial.println("==========================");
-}
-
 
 void testRenderer() {
     using namespace pocketops::ui;
@@ -394,7 +361,7 @@ void testComponents()
         sizeof(ramBuffer),
         "%lu KB",
         static_cast<unsigned long>(
-            ESP.getFreeHeap() / 1024
+            memoryDiag::capture().freeHeap / 1024
         )
     );
 
@@ -939,21 +906,7 @@ void setup()
 
     startListTest();
 
-    printMemoryInfo();
-}
-
-void printKeyEvent(
-    const pocketops::input::KeyEvent& event
-) {
-    Serial.printf(
-        "[%lu ms] ID=%u Key=%u Action=%u Char=U+%04lX Mod=0x%02X\n",
-        static_cast<unsigned long>(event.timestamp),
-        static_cast<unsigned>(event.physicalId),
-        static_cast<unsigned>(event.key),
-        static_cast<unsigned>(event.action),
-        static_cast<unsigned long>(event.character),
-        static_cast<unsigned>(event.modifiers)
-    );
+    memoryDiag::print();
 }
 
 
@@ -1022,8 +975,7 @@ void testComponentMemory()
     // Warm-up
     testComponents();
 
-    const uint32_t heapBefore = ESP.getFreeHeap();
-    const uint32_t maxBefore = ESP.getMaxAllocHeap();
+    const auto before = memoryDiag::capture();
 
     const uint32_t started = millis();
 
@@ -1052,8 +1004,7 @@ void testComponentMemory()
 
     const uint32_t elapsed = millis() - started;
 
-    const uint32_t heapAfter = ESP.getFreeHeap();
-    const uint32_t maxAfter = ESP.getMaxAllocHeap();
+    const auto after = memoryDiag::capture();
 
     Serial.println("=== COMPONENT MEMORY TEST ===");
 
@@ -1065,18 +1016,20 @@ void testComponentMemory()
         "Heap delta: %ld bytes\n"
         "Max alloc before: %lu bytes\n"
         "Max alloc after: %lu bytes\n",
+
         static_cast<unsigned long>(elapsed),
-        static_cast<unsigned long>(heapBefore),
-        static_cast<unsigned long>(heapAfter),
-        static_cast<long>(heapAfter) -
-            static_cast<long>(heapBefore),
-        static_cast<unsigned long>(maxBefore),
-        static_cast<unsigned long>(maxAfter)
+        static_cast<unsigned long>(before.freeHeap),
+        static_cast<unsigned long>(after.freeHeap),
+
+        static_cast<long>(after.freeHeap) -
+            static_cast<long>(before.freeHeap),
+
+        static_cast<unsigned long>(before.maxAllocHeap),
+        static_cast<unsigned long>(after.maxAllocHeap)
     );
 
     Serial.println("=============================");
 }
-
 
 void testListLogic()
 {
@@ -1270,7 +1223,7 @@ void loop()
 
 
     while (input.pollEvent(event)) {
-        printKeyEvent(event);
+        inputDiag::print(event);
 
         // Global system shortcuts
         if (event.action == KeyAction::Pressed) {
@@ -1303,7 +1256,7 @@ void loop()
 
                     testProgressBars();
                     testProgressBarLogic();
-                    printMemoryInfo();
+                    memoryDiag::print();
 
                     continue;
 
@@ -1319,7 +1272,7 @@ void loop()
                 case Key::F8:
                     testButtonLogic();
                     testListLogic();
-                    printMemoryInfo();
+                    memoryDiag::print();
                     continue;
 
                 case Key::F9:
