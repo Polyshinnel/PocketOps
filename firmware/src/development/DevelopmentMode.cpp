@@ -1,10 +1,7 @@
 #include "development/DevelopmentMode.h"
-
-#include "core/shortcuts/SystemShortcuts.h"
 #include "development/tests/ComponentTests.h"
 #include "development/tests/GraphicsTests.h"
 
-#include "diagnostics/InputDiagnostics.h"
 #include "diagnostics/MemoryDiagnostics.h"
 #include "diagnostics/RenderDiagnostics.h"
 
@@ -16,7 +13,6 @@ using hal::KeyAction;
 using input::Key;
 
 namespace memoryDiag = pocketops::diagnostics::memory;
-namespace inputDiag = pocketops::diagnostics::input;
 namespace rendererDiag = pocketops::diagnostics::renderer;
 namespace componentTests = pocketops::development::components;
 namespace graphicsTests = pocketops::development::graphics;
@@ -30,22 +26,6 @@ void DevelopmentMode::begin() {
   _listScreen.open();
 
   memoryDiag::print();
-}
-
-void DevelopmentMode::update() {
-  core::shortcuts::SystemShortcuts systemShortcuts(_system.display());
-
-  input::KeyEvent event{};
-
-  while (_system.input().pollEvent(event)) {
-    inputDiag::print(event);
-
-    if (systemShortcuts.handleEvent(event) == EventResult::Consumed) {
-      continue;
-    }
-
-    handleEvent(event);
-  }
 }
 
 void DevelopmentMode::closeInteractiveScreens() {
