@@ -1,28 +1,30 @@
 #pragma once
 
 #include "core/System.h"
+#include "development/DevelopmentMode.h"
 #include "ui/Renderer.h"
 
 namespace pocketops::core {
 
-    class Application {
-        public:
-            Application();
+class Application {
+public:
+  Application();
 
-            Application(const Application&) = delete;
-            Application& operator=(const Application&) = delete;
+  Application(const Application &) = delete;
+  Application &operator=(const Application &) = delete;
 
-            bool begin();
-            void update();
+  bool begin();
+  void update();
 
-            bool isReady() const;
+  bool isReady() const;
 
-            System& system();
-            ui::Renderer& renderer();
+  System &system();
+  ui::Renderer &renderer();
 
-        private:
-            System _system;
-            ui::Renderer _renderer;
-        };
+private:
+  System _system;
+  ui::Renderer _renderer;
+  development::DevelopmentMode _developmentMode;
+};
 
-}
+} // namespace pocketops::core

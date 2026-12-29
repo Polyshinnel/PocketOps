@@ -1,4 +1,4 @@
-#include "development/GraphicsTests.h"
+#include "development/tests/GraphicsTests.h"
 
 #include <Arduino.h>
 
