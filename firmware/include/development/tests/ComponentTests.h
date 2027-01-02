@@ -12,5 +12,6 @@ void testButtonLogic();
 void testProgressBarLogic();
 void testListLogic();
 void testScrollPanelLogic();
+void testScrollPanelOverflow();
 
 } // namespace pocketops::development::components

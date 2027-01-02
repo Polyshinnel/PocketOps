@@ -646,4 +646,124 @@ void testScrollPanelLogic() {
 
   Serial.println("===============================");
 }
+
+void testScrollPanelOverflow() {
+  using namespace ui;
+
+  unsigned passed = 0;
+  unsigned failed = 0;
+
+  auto check = [&](bool condition, const char *name) {
+    Serial.printf("%s: %s\n", name, condition ? "PASS" : "FAIL");
+
+    if (condition) {
+      ++passed;
+    } else {
+      ++failed;
+    }
+  };
+
+  Serial.println("=== SCROLL PANEL OVERFLOW TEST ===");
+
+  ScrollPanel panel({10, 20, 200, 100});
+
+  check(panel.overflow() == Overflow::Auto, "Default overflow policy");
+
+  check(panel.scrollbarWidth() == 4, "Default scrollbar width");
+
+  check(!panel.hasOverflow() && !panel.isScrollbarVisible(), "Empty content");
+
+  panel.setContentHeight(90);
+
+  check(!panel.hasOverflow() && !panel.isScrollbarVisible(),
+        "Exact viewport fit");
+
+  panel.setContentHeight(250);
+
+  check(panel.hasOverflow(), "Content overflow detected");
+
+  check(panel.canScroll() && panel.isScrollbarVisible(),
+        "Auto enables scrolling");
+
+  check(panel.viewport().width == 184, "Auto reserves scrollbar space");
+
+  const Rect scrollbar = panel.scrollbarBounds();
+
+  check(scrollbar.x == 201 && scrollbar.y == 25 && scrollbar.width == 4 &&
+            scrollbar.height == 90,
+        "Scrollbar geometry");
+
+  panel.setScrollOffset(100);
+
+  panel.setOverflow(Overflow::Hidden);
+
+  check(panel.hasOverflow(), "Hidden preserves overflow detection");
+
+  check(!panel.canScroll() && panel.maxScrollOffset() == 0,
+        "Hidden disables scrolling");
+
+  check(panel.scrollOffset() == 0, "Hidden resets scroll offset");
+
+  check(!panel.isScrollbarVisible() && panel.scrollbarBounds().isEmpty(),
+        "Hidden removes scrollbar");
+
+  check(panel.viewport().width == 190, "Hidden restores viewport width");
+
+  check(!panel.scrollDown(), "Hidden rejects scroll operation");
+
+  panel.setOverflow(Overflow::Scroll);
+
+  check(panel.canScroll() && panel.isScrollbarVisible(),
+        "Scroll with overflowing content");
+
+  panel.setContentHeight(40);
+
+  check(!panel.hasOverflow() && !panel.canScroll(), "Scroll without overflow");
+
+  check(panel.isScrollbarVisible(), "Scroll always reserves scrollbar");
+
+  check(panel.viewport().width == 184, "Scroll preserves viewport width");
+
+  panel.setOverflow(Overflow::Auto);
+
+  check(!panel.isScrollbarVisible() && panel.viewport().width == 190,
+        "Auto removes unnecessary scrollbar");
+
+  panel.setContentHeight(250);
+
+  panel.setScrollbarWidth(8);
+
+  check(panel.scrollbarWidth() == 8 && panel.viewport().width == 180,
+        "Custom scrollbar width");
+
+  check(panel.scrollbarBounds().width == 8 && panel.scrollbarBounds().x == 197,
+        "Custom scrollbar geometry");
+
+  panel.setScrollbarWidth(0);
+
+  check(panel.scrollbarWidth() == 1, "Minimum scrollbar width");
+
+  panel.setScrollbarWidth(100);
+
+  check(panel.scrollbarWidth() == 16, "Maximum scrollbar width");
+
+  panel.setBounds({0, 0, 20, 100});
+
+  check(!panel.isScrollbarVisible() && panel.viewport().width == 10 &&
+            panel.canScroll(),
+        "Narrow viewport protection");
+
+  panel.setBounds({0, 0, 0, 0});
+
+  check(panel.viewport().isEmpty() && !panel.isScrollbarVisible() &&
+            !panel.canScroll(),
+        "Empty viewport protection");
+
+  Serial.printf("Passed: %u\n", passed);
+  Serial.printf("Failed: %u\n", failed);
+
+  Serial.printf("ScrollPanel size: %zu bytes\n", sizeof(ScrollPanel));
+
+  Serial.println("==================================");
+}
 } // namespace pocketops::development::components

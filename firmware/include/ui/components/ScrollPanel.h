@@ -3,6 +3,7 @@
 #include <cstdint>
 
 #include "ui/components/Panel.h"
+#include "ui/geometry/Overflow.h"
 
 namespace pocketops::ui {
 
@@ -46,6 +47,20 @@ public:
 
   int32_t scrollStep() const;
 
+  void setOverflow(Overflow overflow);
+
+  Overflow overflow() const;
+
+  bool hasOverflow() const;
+
+  bool isScrollbarVisible() const;
+
+  Rect scrollbarBounds() const;
+
+  void setScrollbarWidth(int32_t width);
+
+  int32_t scrollbarWidth() const;
+
 private:
   Panel _panel;
 
@@ -56,6 +71,14 @@ private:
   int32_t _scrollStep = 16;
 
   void clampScrollOffset();
+
+  int32_t _scrollbarWidth = 4;
+
+  Overflow _overflow = Overflow::Auto;
+
+  static constexpr int32_t ScrollbarGap = 2;
+
+  Rect innerBounds() const;
 };
 
 } // namespace pocketops::ui

@@ -14,7 +14,15 @@ void ScrollPanel::setBounds(const Rect &bounds) {
 
 const Rect &ScrollPanel::bounds() const { return _panel.bounds(); }
 
-Rect ScrollPanel::viewport() const { return _panel.contentBounds(); }
+Rect ScrollPanel::viewport() const {
+  Rect area = innerBounds();
+
+  if (isScrollbarVisible()) {
+    area.width -= _scrollbarWidth + ScrollbarGap;
+  }
+
+  return area;
+}
 
 void ScrollPanel::setPadding(int32_t padding) {
   _panel.setPadding(padding);
@@ -37,6 +45,10 @@ void ScrollPanel::setContentHeight(int32_t height) {
 int32_t ScrollPanel::contentHeight() const { return _contentHeight; }
 
 int32_t ScrollPanel::maxScrollOffset() const {
+  if (_overflow == Overflow::Hidden) {
+    return 0;
+  }
+
   const Rect area = viewport();
 
   if (area.isEmpty()) {
@@ -91,4 +103,62 @@ void ScrollPanel::setScrollStep(int32_t step) {
 
 int32_t ScrollPanel::scrollStep() const { return _scrollStep; }
 
+void ScrollPanel::setOverflow(Overflow overflow) {
+  _overflow = overflow;
+
+  clampScrollOffset();
+}
+
+Overflow ScrollPanel::overflow() const { return _overflow; }
+
+Rect ScrollPanel::innerBounds() const { return _panel.contentBounds(); }
+
+bool ScrollPanel::hasOverflow() const {
+  const Rect area = innerBounds();
+
+  return !area.isEmpty() && _contentHeight > area.height;
+}
+
+bool ScrollPanel::isScrollbarVisible() const {
+  const Rect area = innerBounds();
+
+  if (area.isEmpty()) {
+    return false;
+  }
+
+  if (area.width <= _scrollbarWidth + ScrollbarGap) {
+    return false;
+  }
+
+  switch (_overflow) {
+  case Overflow::Hidden:
+    return false;
+
+  case Overflow::Auto:
+    return hasOverflow();
+
+  case Overflow::Scroll:
+    return true;
+  }
+
+  return false;
+}
+
+Rect ScrollPanel::scrollbarBounds() const {
+  if (!isScrollbarVisible()) {
+    return {};
+  }
+
+  const Rect area = innerBounds();
+
+  return {area.right() - _scrollbarWidth, area.y, _scrollbarWidth, area.height};
+}
+
+void ScrollPanel::setScrollbarWidth(int32_t width) {
+  _scrollbarWidth = std::clamp(width, int32_t{1}, int32_t{16});
+
+  clampScrollOffset();
+}
+
+int32_t ScrollPanel::scrollbarWidth() const { return _scrollbarWidth; }
 } // namespace pocketops::ui

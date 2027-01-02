@@ -190,6 +190,7 @@ EventResult DevelopmentMode::handleEvent(const input::KeyEvent &event) {
     case U'5':
       if (event.action == KeyAction::Pressed) {
         componentTests::testScrollPanelLogic();
+        componentTests::testScrollPanelOverflow();
       }
 
       return EventResult::Consumed;
