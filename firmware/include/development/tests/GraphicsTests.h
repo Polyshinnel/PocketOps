@@ -11,4 +11,8 @@ void testClipping(ui::Renderer &renderer);
 
 void testClippingLogic(ui::Renderer &renderer);
 
+void testTranslation(ui::Renderer &renderer);
+
+void testTranslationLogic(ui::Renderer &renderer);
+
 } // namespace pocketops::development::graphics

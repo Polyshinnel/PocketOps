@@ -179,6 +179,14 @@ EventResult DevelopmentMode::handleEvent(const input::KeyEvent &event) {
 
       return EventResult::Consumed;
 
+    case U'4':
+      if (event.action == KeyAction::Pressed) {
+        graphicsTests::testTranslationLogic(_renderer);
+        graphicsTests::testTranslation(_renderer);
+      }
+
+      return EventResult::Consumed;
+
     default:
       break;
     }

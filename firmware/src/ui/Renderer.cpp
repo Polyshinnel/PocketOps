@@ -8,6 +8,7 @@ Renderer::Renderer(hal::Canvas &canvas) : _canvas(canvas) {}
 
 void Renderer::beginFrame(uint16_t background) {
   _clipDepth = 0;
+  _translationDepth = 0;
 
   _canvas.clearClipRect();
 
@@ -16,6 +17,7 @@ void Renderer::beginFrame(uint16_t background) {
 
 void Renderer::endFrame() {
   _clipDepth = 0;
+  _translationDepth = 0;
 
   _canvas.clearClipRect();
 
@@ -41,7 +43,9 @@ bool Renderer::pushClip(const Rect &rect) {
     return false;
   }
 
-  const Rect clipped = currentClip().intersection(rect);
+  const Rect target = translate(rect);
+
+  const Rect clipped = currentClip().intersection(target);
 
   _clipStack[_clipDepth] = clipped;
 
@@ -95,6 +99,9 @@ void Renderer::drawLine(Point from, Point to, uint16_t color) {
     return;
   }
 
+  from = translate(from);
+  to = translate(to);
+
   _canvas.drawLine(from.x, from.y, to.x, to.y, color);
 }
 
@@ -103,7 +110,9 @@ void Renderer::drawRect(const Rect &rect, uint16_t color) {
     return;
   }
 
-  _canvas.drawRect(rect.x, rect.y, rect.width, rect.height, color);
+  const Rect target = translate(rect);
+
+  _canvas.drawRect(target.x, target.y, target.width, target.height, color);
 }
 
 void Renderer::fillRect(const Rect &rect, uint16_t color) {
@@ -111,7 +120,9 @@ void Renderer::fillRect(const Rect &rect, uint16_t color) {
     return;
   }
 
-  _canvas.fillRect(rect.x, rect.y, rect.width, rect.height, color);
+  const Rect target = translate(rect);
+
+  _canvas.fillRect(target.x, target.y, target.width, target.height, color);
 }
 
 void Renderer::drawRoundRect(const Rect &rect, int32_t radius, uint16_t color) {
@@ -119,10 +130,13 @@ void Renderer::drawRoundRect(const Rect &rect, int32_t radius, uint16_t color) {
     return;
   }
 
-  radius =
-      std::clamp(radius, int32_t{0}, std::min(rect.width, rect.height) / 2);
+  const Rect target = translate(rect);
 
-  _canvas.drawRoundRect(rect.x, rect.y, rect.width, rect.height, radius, color);
+  radius =
+      std::clamp(radius, int32_t{0}, std::min(target.width, target.height) / 2);
+
+  _canvas.drawRoundRect(target.x, target.y, target.width, target.height, radius,
+                        color);
 }
 
 void Renderer::fillRoundRect(const Rect &rect, int32_t radius, uint16_t color) {
@@ -130,10 +144,13 @@ void Renderer::fillRoundRect(const Rect &rect, int32_t radius, uint16_t color) {
     return;
   }
 
-  radius =
-      std::clamp(radius, int32_t{0}, std::min(rect.width, rect.height) / 2);
+  const Rect target = translate(rect);
 
-  _canvas.fillRoundRect(rect.x, rect.y, rect.width, rect.height, radius, color);
+  radius =
+      std::clamp(radius, int32_t{0}, std::min(target.width, target.height) / 2);
+
+  _canvas.fillRoundRect(target.x, target.y, target.width, target.height, radius,
+                        color);
 }
 
 void Renderer::drawText(const Rect &rect, const char *text, uint16_t foreground,
@@ -143,7 +160,9 @@ void Renderer::drawText(const Rect &rect, const char *text, uint16_t foreground,
     return;
   }
 
-  const Rect clip = currentClip().intersection(rect);
+  const Rect target = translate(rect);
+
+  const Rect clip = currentClip().intersection(target);
 
   if (clip.isEmpty()) {
     return;
@@ -151,19 +170,19 @@ void Renderer::drawText(const Rect &rect, const char *text, uint16_t foreground,
 
   const Size textSize = measureText(text);
 
-  int32_t x = rect.x;
-  int32_t y = rect.y;
+  int32_t x = target.x;
+  int32_t y = target.y;
 
   switch (horizontal) {
   case TextAlign::Left:
     break;
 
   case TextAlign::Center:
-    x += (rect.width - textSize.width) / 2;
+    x += (target.width - textSize.width) / 2;
     break;
 
   case TextAlign::Right:
-    x += rect.width - textSize.width;
+    x += target.width - textSize.width;
     break;
   }
 
@@ -172,11 +191,11 @@ void Renderer::drawText(const Rect &rect, const char *text, uint16_t foreground,
     break;
 
   case VerticalAlign::Center:
-    y += (rect.height - textSize.height) / 2;
+    y += (target.height - textSize.height) / 2;
     break;
 
   case VerticalAlign::Bottom:
-    y += rect.height - textSize.height;
+    y += target.height - textSize.height;
     break;
   }
 
@@ -189,4 +208,49 @@ void Renderer::drawText(const Rect &rect, const char *text, uint16_t foreground,
   applyClip();
 }
 
+Point Renderer::currentTranslation() const {
+  if (_translationDepth == 0) {
+    return {0, 0};
+  }
+
+  return _translationStack[_translationDepth - 1];
+}
+
+std::size_t Renderer::translationDepth() const { return _translationDepth; }
+
+bool Renderer::pushTranslation(int32_t x, int32_t y) {
+  if (_translationDepth >= MaxTranslationDepth) {
+    return false;
+  }
+
+  const Point current = currentTranslation();
+
+  _translationStack[_translationDepth] = {current.x + x, current.y + y};
+
+  ++_translationDepth;
+
+  return true;
+}
+
+bool Renderer::popTranslation() {
+  if (_translationDepth == 0) {
+    return false;
+  }
+
+  --_translationDepth;
+
+  return true;
+}
+
+Point Renderer::translate(const Point &point) const {
+  const Point offset = currentTranslation();
+
+  return {point.x + offset.x, point.y + offset.y};
+}
+
+Rect Renderer::translate(const Rect &rect) const {
+  const Point offset = currentTranslation();
+
+  return rect.translated(offset.x, offset.y);
+}
 } // namespace pocketops::ui

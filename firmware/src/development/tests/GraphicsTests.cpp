@@ -246,4 +246,208 @@ void testClippingLogic(ui::Renderer &renderer) {
   Serial.println("===========================");
 }
 
+void testTranslation(ui::Renderer &renderer) {
+  using namespace ui;
+
+  renderer.beginFrame();
+
+  renderer.drawText({0, 0, 240, 20}, "UI-06.9 Translation", theme::Accent,
+                    theme::Background, TextAlign::Center);
+
+  const Rect localRect{0, 0, 60, 25};
+
+  // First coordinate system
+  if (renderer.pushTranslation(10, 30)) {
+
+    renderer.fillRect(localRect, theme::Info);
+
+    renderer.drawText(localRect, "A", theme::Background, theme::Info,
+                      TextAlign::Center);
+
+    renderer.popTranslation();
+  }
+
+  // Second coordinate system
+  if (renderer.pushTranslation(90, 30)) {
+
+    renderer.fillRect(localRect, theme::Success);
+
+    renderer.drawText(localRect, "B", theme::Background, theme::Success,
+                      TextAlign::Center);
+
+    // Nested translation
+    if (renderer.pushTranslation(30, 30)) {
+
+      renderer.fillRoundRect(localRect, 4, theme::Warning);
+
+      renderer.drawText(localRect, "C", theme::Background, theme::Warning,
+                        TextAlign::Center);
+
+      renderer.popTranslation();
+    }
+
+    renderer.drawRect(localRect, theme::Text);
+
+    renderer.popTranslation();
+  }
+
+  // Fixed viewport
+  const Rect viewport{10, 95, 220, 30};
+
+  renderer.fillRect(viewport, theme::Surface);
+
+  if (renderer.pushClip(viewport)) {
+
+    if (renderer.pushTranslation(15, 80)) {
+
+      renderer.fillRect({0, 0, 210, 60}, theme::Info);
+
+      renderer.drawText({0, 20, 210, 25}, "Fixed viewport", theme::Background,
+                        theme::Info, TextAlign::Center);
+
+      renderer.popTranslation();
+    }
+
+    renderer.popClip();
+  }
+
+  renderer.drawRect(viewport, theme::Text);
+
+  // Verify restoration of screen coordinates
+  renderer.fillRect({210, 30, 20, 20}, theme::Error);
+
+  renderer.endFrame();
+}
+
+void testTranslationLogic(ui::Renderer &renderer) {
+  using namespace ui;
+
+  unsigned passed = 0;
+  unsigned failed = 0;
+
+  auto check = [&](bool condition, const char *name) {
+    Serial.printf("%s: %s\n", name, condition ? "PASS" : "FAIL");
+
+    if (condition) {
+      ++passed;
+    } else {
+      ++failed;
+    }
+  };
+
+  auto offsetEquals = [&](int32_t x, int32_t y) {
+    const Point offset = renderer.currentTranslation();
+
+    return offset.x == x && offset.y == y;
+  };
+
+  auto clipEquals = [&](const Rect &expected) {
+    const Rect clip = renderer.currentClip();
+
+    return clip.x == expected.x && clip.y == expected.y &&
+           clip.width == expected.width && clip.height == expected.height;
+  };
+
+  Serial.println("=== TRANSLATION LOGIC TEST ===");
+
+  renderer.beginFrame();
+
+  check(renderer.translationDepth() == 0, "Initial depth");
+
+  check(offsetEquals(0, 0), "Initial offset");
+
+  check(!renderer.popTranslation(), "Empty stack protection");
+
+  check(renderer.pushTranslation(20, 30), "Push translation");
+
+  check(offsetEquals(20, 30), "Positive offset");
+
+  check(renderer.pushTranslation(10, 15), "Push nested translation");
+
+  check(offsetEquals(30, 45), "Accumulated offset");
+
+  check(renderer.pushTranslation(-40, -50), "Push negative translation");
+
+  check(offsetEquals(-10, -5), "Negative accumulated offset");
+
+  check(renderer.popTranslation(), "Pop translation");
+
+  check(offsetEquals(30, 45), "Restore nested offset");
+
+  renderer.popTranslation();
+
+  check(offsetEquals(20, 30), "Restore parent offset");
+
+  renderer.popTranslation();
+
+  check(offsetEquals(0, 0), "Restore screen coordinates");
+
+  // Capacity test
+
+  bool capacityOk = true;
+
+  for (std::size_t i = 0; i < Renderer::MaxTranslationDepth; ++i) {
+    if (!renderer.pushTranslation(1, 2)) {
+      capacityOk = false;
+    }
+  }
+
+  check(capacityOk &&
+            renderer.translationDepth() == Renderer::MaxTranslationDepth,
+        "Maximum depth");
+
+  check(!renderer.pushTranslation(100, 100), "Overflow protection");
+
+  check(offsetEquals(8, 16) &&
+            renderer.translationDepth() == Renderer::MaxTranslationDepth,
+        "Overflow preserves state");
+
+  renderer.beginFrame();
+
+  check(renderer.translationDepth() == 0 && offsetEquals(0, 0),
+        "Begin frame resets translation");
+
+  // Translation and clipping interaction
+
+  renderer.pushTranslation(20, 30);
+
+  check(renderer.pushClip({0, 0, 100, 60}), "Push translated clip");
+
+  check(clipEquals({20, 30, 100, 60}), "Clip uses local coordinates");
+
+  renderer.pushTranslation(10, -15);
+
+  check(clipEquals({20, 30, 100, 60}), "Existing clip remains fixed");
+
+  check(renderer.pushClip({0, 0, 50, 50}), "Push nested translated clip");
+
+  check(clipEquals({30, 30, 50, 35}), "Translated clip intersection");
+
+  renderer.popClip();
+
+  check(clipEquals({20, 30, 100, 60}), "Restore fixed parent clip");
+
+  renderer.popTranslation();
+
+  check(clipEquals({20, 30, 100, 60}), "Pop translation preserves clip");
+
+  renderer.popClip();
+
+  check(offsetEquals(20, 30), "Pop clip preserves translation");
+
+  renderer.endFrame();
+
+  check(renderer.translationDepth() == 0 && offsetEquals(0, 0),
+        "End frame resets translation");
+
+  check(renderer.clipDepth() == 0, "End frame resets clipping");
+
+  Serial.printf("Passed: %u\n", passed);
+  Serial.printf("Failed: %u\n", failed);
+
+  Serial.printf("Renderer size: %zu bytes\n", sizeof(ui::Renderer));
+
+  Serial.println("===============================");
+}
+
 } // namespace pocketops::development::graphics
