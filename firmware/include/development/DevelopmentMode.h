@@ -19,8 +19,6 @@ public:
 
   void begin();
 
-  void update();
-
   core::events::EventResult handleEvent(const input::KeyEvent &event) override;
 
 private:

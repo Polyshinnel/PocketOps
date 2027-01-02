@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 #include "hal/Canvas.h"
@@ -8,71 +9,58 @@
 
 namespace pocketops::ui {
 
-    enum class TextAlign : uint8_t {
-        Left,
-        Center,
-        Right
-    };
+enum class TextAlign : uint8_t { Left, Center, Right };
 
-    enum class VerticalAlign : uint8_t {
-        Top,
-        Center,
-        Bottom
-    };
+enum class VerticalAlign : uint8_t { Top, Center, Bottom };
 
-    class Renderer {
-    public:
-        explicit Renderer(hal::Canvas& canvas);
+class Renderer {
+public:
+  explicit Renderer(hal::Canvas &canvas);
 
-        void beginFrame(
-            uint16_t background = theme::Background
-        );
+  static constexpr std::size_t MaxClipDepth = 8;
 
-        void endFrame();
+  bool pushClip(const Rect &rect);
 
-        Rect bounds() const;
+  bool popClip();
 
-        Size measureText(const char* text);
+  Rect currentClip() const;
 
-        void drawLine(
-            Point from,
-            Point to,
-            uint16_t color
-        );
+  std::size_t clipDepth() const;
 
-        void drawRect(
-            const Rect& rect,
-            uint16_t color
-        );
+  void beginFrame(uint16_t background = theme::Background);
 
-        void fillRect(
-            const Rect& rect,
-            uint16_t color
-        );
+  void endFrame();
 
-        void drawRoundRect(
-            const Rect& rect,
-            int32_t radius,
-            uint16_t color
-        );
+  Rect bounds() const;
 
-        void fillRoundRect(
-            const Rect& rect,
-            int32_t radius,
-            uint16_t color
-        );
+  Size measureText(const char *text);
 
-        void drawText(
-            const Rect& rect,
-            const char* text,
-            uint16_t foreground = theme::Text,
-            uint16_t background = theme::Background,
-            TextAlign horizontal = TextAlign::Left,
-            VerticalAlign vertical = VerticalAlign::Center
-        );
+  void drawLine(Point from, Point to, uint16_t color);
 
-    private:
-        hal::Canvas& _canvas;
-    };
+  void drawRect(const Rect &rect, uint16_t color);
 
-}
+  void fillRect(const Rect &rect, uint16_t color);
+
+  void drawRoundRect(const Rect &rect, int32_t radius, uint16_t color);
+
+  void fillRoundRect(const Rect &rect, int32_t radius, uint16_t color);
+
+  void drawText(const Rect &rect, const char *text,
+                uint16_t foreground = theme::Text,
+                uint16_t background = theme::Background,
+                TextAlign horizontal = TextAlign::Left,
+                VerticalAlign vertical = VerticalAlign::Center);
+
+private:
+  hal::Canvas &_canvas;
+
+  Rect _clipStack[MaxClipDepth]{};
+
+  std::size_t _clipDepth = 0;
+
+  void applyClip();
+
+  bool canDraw() const;
+};
+
+} // namespace pocketops::ui
