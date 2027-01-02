@@ -161,4 +161,106 @@ void ScrollPanel::setScrollbarWidth(int32_t width) {
 }
 
 int32_t ScrollPanel::scrollbarWidth() const { return _scrollbarWidth; }
+
+void ScrollPanel::setBackgroundColor(uint16_t color) {
+  _panel.setBackgroundColor(color);
+}
+
+void ScrollPanel::setBorderColor(uint16_t color) {
+  _panel.setBorderColor(color);
+}
+
+void ScrollPanel::setRadius(int32_t radius) { _panel.setRadius(radius); }
+
+void ScrollPanel::setVisible(bool visible) { _panel.setVisible(visible); }
+
+bool ScrollPanel::isVisible() const { return _panel.isVisible(); }
+
+void ScrollPanel::setScrollbarTrackColor(uint16_t color) {
+  _scrollbarTrackColor = color;
+}
+
+void ScrollPanel::setScrollbarThumbColor(uint16_t color) {
+  _scrollbarThumbColor = color;
+}
+
+Rect ScrollPanel::scrollbarThumbBounds() const {
+  const Rect track = scrollbarBounds();
+
+  if (track.isEmpty()) {
+    return {};
+  }
+
+  const int32_t maximum = maxScrollOffset();
+
+  if (maximum == 0) {
+    return track;
+  }
+
+  const int32_t viewportHeight = viewport().height;
+
+  const int64_t proportionalHeight =
+      static_cast<int64_t>(track.height) * viewportHeight / _contentHeight;
+
+  const int32_t minimumHeight = std::min(MinThumbHeight, track.height);
+
+  const int32_t thumbHeight = std::clamp(
+      static_cast<int32_t>(proportionalHeight), minimumHeight, track.height);
+
+  const int32_t travel = track.height - thumbHeight;
+
+  const int32_t thumbOffset = static_cast<int32_t>(
+      static_cast<int64_t>(travel) * _scrollOffset / maximum);
+
+  return {track.x, track.y + thumbOffset, track.width, thumbHeight};
+}
+
+void ScrollPanel::renderScrollbar(Renderer &renderer) const {
+  const Rect track = scrollbarBounds();
+
+  if (track.isEmpty()) {
+    return;
+  }
+
+  renderer.fillRect(track, _scrollbarTrackColor);
+
+  const Rect thumb = scrollbarThumbBounds();
+
+  if (!thumb.isEmpty()) {
+    renderer.fillRect(thumb, _scrollbarThumbColor);
+  }
+}
+
+void ScrollPanel::setFocused(bool focused) { _focused = focused; }
+
+bool ScrollPanel::isFocused() const { return _focused; }
+
+bool ScrollPanel::handleEvent(const input::KeyEvent &event) {
+  if (!isVisible() || !_focused || !canScroll()) {
+    return false;
+  }
+
+  if (event.action != hal::KeyAction::Pressed &&
+      event.action != hal::KeyAction::Repeat) {
+    return false;
+  }
+
+  constexpr uint8_t blockedModifiers =
+      input::modifier::Ctrl | input::modifier::Alt | input::modifier::Opt;
+
+  if ((event.modifiers & blockedModifiers) != 0) {
+    return false;
+  }
+
+  switch (event.key) {
+  case input::Key::Up:
+    return scrollUp();
+
+  case input::Key::Down:
+    return scrollDown();
+
+  default:
+    return false;
+  }
+}
 } // namespace pocketops::ui

@@ -13,5 +13,8 @@ void testProgressBarLogic();
 void testListLogic();
 void testScrollPanelLogic();
 void testScrollPanelOverflow();
+void testScrollPanelRendering(ui::Renderer &renderer);
+void testScrollPanelScrollbar();
+void testScrollPanelRenderState(ui::Renderer &renderer);
 
 } // namespace pocketops::development::components

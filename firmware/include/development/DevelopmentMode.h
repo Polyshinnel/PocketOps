@@ -7,6 +7,7 @@
 #include "development/screens/ButtonTestScreen.h"
 #include "development/screens/ListTestScreen.h"
 #include "development/screens/PowerTestScreen.h"
+#include "development/screens/ScrollPanelTestScreen.h"
 
 namespace pocketops::development {
 
@@ -28,6 +29,7 @@ private:
   ButtonTestScreen _buttonScreen;
   ListTestScreen _listScreen;
   PowerTestScreen _powerScreen;
+  screens::ScrollPanelTestScreen _scrollPanelScreen;
 
   bool handleDevelopmentShortcut(const input::KeyEvent &event);
 

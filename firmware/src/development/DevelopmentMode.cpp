@@ -19,7 +19,8 @@ namespace graphicsTests = pocketops::development::graphics;
 
 DevelopmentMode::DevelopmentMode(core::System &system, ui::Renderer &renderer)
     : _system(system), _renderer(renderer), _buttonScreen(renderer),
-      _listScreen(renderer), _powerScreen(system.power(), renderer) {}
+      _listScreen(renderer), _powerScreen(system.power(), renderer),
+      _scrollPanelScreen(renderer) {}
 
 void DevelopmentMode::begin() {
   closeInteractiveScreens();
@@ -32,6 +33,7 @@ void DevelopmentMode::closeInteractiveScreens() {
   _buttonScreen.close();
   _listScreen.close();
   _powerScreen.close();
+  _scrollPanelScreen.close();
 }
 
 bool DevelopmentMode::handleDevelopmentShortcut(const input::KeyEvent &event) {
@@ -155,6 +157,19 @@ EventResult DevelopmentMode::handleEvent(const input::KeyEvent &event) {
     return EventResult::Consumed;
   }
 
+  if (_scrollPanelScreen.isActive()) {
+    if (event.key == input::Key::Escape &&
+        event.action == hal::KeyAction::Pressed) {
+      _scrollPanelScreen.close();
+
+      componentTests::testComponents(_renderer);
+    } else {
+      _scrollPanelScreen.handleEvent(event);
+    }
+
+    return EventResult::Consumed;
+  }
+
   if (event.key == Key::Character && event.modifiers == input::modifier::None) {
     switch (event.character) {
     case U'1':
@@ -191,6 +206,18 @@ EventResult DevelopmentMode::handleEvent(const input::KeyEvent &event) {
       if (event.action == KeyAction::Pressed) {
         componentTests::testScrollPanelLogic();
         componentTests::testScrollPanelOverflow();
+        componentTests::testScrollPanelScrollbar();
+        componentTests::testScrollPanelRenderState(_renderer);
+        componentTests::testScrollPanelRendering(_renderer);
+      }
+
+      return EventResult::Consumed;
+
+    case U'6':
+      if (event.action == hal::KeyAction::Pressed) {
+        closeInteractiveScreens();
+
+        _scrollPanelScreen.open();
       }
 
       return EventResult::Consumed;

@@ -766,4 +766,287 @@ void testScrollPanelOverflow() {
 
   Serial.println("==================================");
 }
+
+void testScrollPanelRendering(ui::Renderer &renderer) {
+  using namespace ui;
+
+  renderer.beginFrame();
+
+  renderer.drawText({0, 0, 240, 20}, "UI-06.10 ScrollPanel", theme::Accent,
+                    theme::Background, TextAlign::Center);
+
+  ScrollPanel panel({4, 24, 232, 88});
+
+  panel.setContentHeight(180);
+
+  panel.setScrollOffset(32);
+
+  const int32_t width = panel.viewport().width;
+
+  Label title({0, 0, width, 22}, "System settings");
+
+  title.setBackgroundColor(theme::Surface);
+
+  Label brightness({0, 28, width, 22}, "Brightness");
+
+  brightness.setBackgroundColor(theme::Surface);
+
+  ProgressBar progress({0, 54, width, 12});
+
+  progress.setValue(75);
+
+  Separator separator({0, 74, width, 2});
+
+  Button network({0, 84, width, 26}, "Network");
+
+  network.setFocused(true);
+
+  Button diagnostics({0, 118, width, 26}, "Diagnostics");
+
+  Button power({0, 152, width, 26}, "Power");
+
+  panel.render(renderer, [&](Renderer &r) {
+    title.render(r);
+    brightness.render(r);
+    progress.render(r);
+    separator.render(r);
+    network.render(r);
+    diagnostics.render(r);
+    power.render(r);
+  });
+
+  renderer.drawText({0, 116, 240, 19}, "Offset: 32 px", theme::TextMuted,
+                    theme::Background, TextAlign::Center);
+
+  renderer.endFrame();
+
+  Serial.println("=== SCROLL PANEL RENDERING ===");
+
+  Serial.printf("ScrollPanel size: %zu bytes\n", sizeof(ScrollPanel));
+
+  Serial.printf("Viewport: %ld x %ld\n",
+                static_cast<long>(panel.viewport().width),
+                static_cast<long>(panel.viewport().height));
+
+  Serial.printf("Scroll offset: %ld / %ld\n",
+                static_cast<long>(panel.scrollOffset()),
+                static_cast<long>(panel.maxScrollOffset()));
+
+  Serial.println("==============================");
+}
+
+void testScrollPanelScrollbar() {
+  using namespace ui;
+
+  unsigned passed = 0;
+  unsigned failed = 0;
+
+  auto check = [&](bool condition, const char *name) {
+    Serial.printf("%s: %s\n", name, condition ? "PASS" : "FAIL");
+
+    if (condition) {
+      ++passed;
+    } else {
+      ++failed;
+    }
+  };
+
+  auto equals = [](const Rect &a, const Rect &b) {
+    return a.x == b.x && a.y == b.y && a.width == b.width &&
+           a.height == b.height;
+  };
+
+  Serial.println("=== SCROLLBAR LOGIC TEST ===");
+
+  ScrollPanel panel({10, 20, 200, 100});
+
+  check(panel.scrollbarThumbBounds().isEmpty(), "Empty content thumb");
+
+  panel.setContentHeight(180);
+
+  const Rect track = panel.scrollbarBounds();
+
+  check(track.height == 90, "Track height");
+
+  check(panel.scrollbarThumbBounds().height == 45, "Proportional thumb height");
+
+  check(panel.scrollbarThumbBounds().y == track.y, "Thumb at top");
+
+  panel.setScrollOffset(45);
+
+  check(panel.scrollbarThumbBounds().y == track.y + 22, "Thumb at middle");
+
+  panel.scrollToBottom();
+
+  check(panel.scrollbarThumbBounds().bottom() == track.bottom(),
+        "Thumb at bottom");
+
+  panel.setContentHeight(100000);
+
+  check(panel.scrollbarThumbBounds().height == 4, "Minimum thumb height");
+
+  panel.scrollToBottom();
+
+  check(panel.scrollbarThumbBounds().bottom() == track.bottom(),
+        "Minimum thumb reaches bottom");
+
+  panel.setOverflow(Overflow::Hidden);
+
+  check(panel.scrollbarThumbBounds().isEmpty(), "Hidden thumb");
+
+  panel.setOverflow(Overflow::Scroll);
+
+  panel.setContentHeight(40);
+
+  check(equals(panel.scrollbarThumbBounds(), panel.scrollbarBounds()),
+        "Full track without overflow");
+
+  panel.setContentHeight(0);
+
+  check(equals(panel.scrollbarThumbBounds(), panel.scrollbarBounds()),
+        "Full track with empty content");
+
+  panel.setContentHeight(100000);
+
+  panel.setBounds({0, 0, 100, 12});
+
+  check(panel.scrollbarThumbBounds().height == 2, "Tiny track protection");
+
+  panel.setBounds({0, 0, 0, 0});
+
+  check(panel.scrollbarThumbBounds().isEmpty(), "Empty viewport thumb");
+
+  panel.setVisible(false);
+
+  check(!panel.isVisible(), "Hide panel");
+
+  panel.setVisible(true);
+
+  check(panel.isVisible(), "Show panel");
+
+  Serial.printf("Passed: %u\n", passed);
+  Serial.printf("Failed: %u\n", failed);
+
+  Serial.println("============================");
+}
+
+void testScrollPanelRenderState(ui::Renderer &renderer) {
+  using namespace ui;
+
+  unsigned passed = 0;
+  unsigned failed = 0;
+
+  auto check = [&](bool condition, const char *name) {
+    Serial.printf("%s: %s\n", name, condition ? "PASS" : "FAIL");
+
+    if (condition) {
+      ++passed;
+    } else {
+      ++failed;
+    }
+  };
+
+  Serial.println("=== SCROLL PANEL RENDER STATE ===");
+
+  renderer.beginFrame();
+
+  ScrollPanel panel({0, 0, 100, 80});
+
+  panel.setContentHeight(200);
+  panel.setScrollOffset(20);
+
+  bool called = false;
+
+  renderer.pushTranslation(10, 10);
+  renderer.pushClip({0, 0, 120, 100});
+
+  const Rect parentClip = renderer.currentClip();
+
+  panel.render(renderer, [&](Renderer &r) {
+    called = true;
+
+    const Point offset = r.currentTranslation();
+
+    check(offset.x == 15 && offset.y == -5, "Content translation");
+
+    check(r.translationDepth() == 2 && r.clipDepth() == 2,
+          "Nested render state");
+  });
+
+  check(called, "Content callback invoked");
+
+  check(renderer.translationDepth() == 1, "Parent translation depth restored");
+
+  check(renderer.clipDepth() == 1, "Parent clip depth restored");
+
+  const Point offset = renderer.currentTranslation();
+
+  check(offset.x == 10 && offset.y == 10, "Parent translation restored");
+
+  const Rect clip = renderer.currentClip();
+
+  check(clip.x == parentClip.x && clip.y == parentClip.y &&
+            clip.width == parentClip.width && clip.height == parentClip.height,
+        "Parent clip restored");
+
+  renderer.popClip();
+  renderer.popTranslation();
+
+  panel.setVisible(false);
+
+  called = false;
+
+  panel.render(renderer, [&](Renderer &) { called = true; });
+
+  check(!called, "Hidden panel skips content");
+
+  panel.setVisible(true);
+
+  panel.setBounds({0, 0, 0, 0});
+
+  called = false;
+
+  panel.render(renderer, [&](Renderer &) { called = true; });
+
+  check(!called, "Empty panel skips content");
+
+  panel.setBounds({0, 0, 100, 80});
+
+  for (std::size_t i = 0; i < Renderer::MaxClipDepth; ++i) {
+    renderer.pushClip(renderer.bounds());
+  }
+
+  called = false;
+
+  panel.render(renderer, [&](Renderer &) { called = true; });
+
+  check(!called, "Clip overflow skips content");
+
+  check(renderer.clipDepth() == Renderer::MaxClipDepth,
+        "Clip overflow preserves depth");
+
+  renderer.beginFrame();
+
+  for (std::size_t i = 0; i < Renderer::MaxTranslationDepth; ++i) {
+    renderer.pushTranslation(0, 0);
+  }
+
+  called = false;
+
+  panel.render(renderer, [&](Renderer &) { called = true; });
+
+  check(!called, "Translation overflow skips content");
+
+  check(renderer.clipDepth() == 0, "Translation overflow restores clip");
+
+  check(renderer.translationDepth() == Renderer::MaxTranslationDepth,
+        "Translation overflow preserves depth");
+
+  renderer.endFrame();
+
+  Serial.printf("Passed: %u\n", passed);
+  Serial.printf("Failed: %u\n", failed);
+
+  Serial.println("=================================");
+}
 } // namespace pocketops::development::components
