@@ -187,6 +187,13 @@ EventResult DevelopmentMode::handleEvent(const input::KeyEvent &event) {
 
       return EventResult::Consumed;
 
+    case U'5':
+      if (event.action == KeyAction::Pressed) {
+        componentTests::testScrollPanelLogic();
+      }
+
+      return EventResult::Consumed;
+
     default:
       break;
     }
